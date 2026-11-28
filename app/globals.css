@@ -103,3 +103,23 @@
 .admin-ctr-pill.paused{background:#fff7e3;color:#8e6514;border-color:#eed79b}
 .admin-ctr-pill.unavailable{background:#fdeceb;color:#9e3328;border-color:#f3c0ba}
 
+
+/* Sidebar Layout */
+.app-shell.has-sidebar{display:flex;min-height:100vh}
+.sidebar{width:252px;flex-shrink:0;background:#112432;color:#dce6e8;display:flex;flex-direction:column;padding:18px 14px;position:sticky;top:0;height:100vh;border-right:1px solid #1d3647}
+.sidebar-brand{color:#fff;padding:4px 6px 18px;margin-bottom:14px;border-bottom:1px solid rgba(255,255,255,.1)}
+.sidebar-brand b{font-size:21px}
+.sidebar-brand small{color:#8fa6aa;font-size:10px}
+.sidebar-nav{display:flex;flex-direction:column;gap:5px;flex:1}
+.sidebar-nav-item{display:flex;align-items:center;gap:11px;border:0;background:transparent;color:#c3d4d7;padding:12px 13px;border-radius:9px;font-size:14.5px;font-weight:600;text-align:left;transition:background-color 150ms ease,color 150ms ease}
+.sidebar-nav-item:hover{background:rgba(255,255,255,.08);color:#fff}
+.sidebar-nav-item.active{background:#087e7b;color:#fff}
+.sidebar-foot{padding-top:14px;border-top:1px solid rgba(255,255,255,.1);font-size:13px}
+.sidebar-foot small{display:block;font-size:10px;letter-spacing:1.1px;color:#8fa6aa;font-weight:700}
+.sidebar-foot b{color:#f0f6f7}
+.workspace-shell{flex:1;min-width:0;display:flex;flex-direction:column}
+.workspace-shell .topbar{padding:0 34px;justify-content:space-between}
+.topbar-title-group{font-size:15px;color:#15383b;font-weight:700}
+@media(max-width:1050px){.sidebar{width:76px;padding:14px 8px}.sidebar-brand>span:last-child,.sidebar-nav-item span,.sidebar-foot{display:none}.sidebar-nav-item{justify-content:center;padding:11px}.workspace-shell .topbar{padding:0 20px}}
+@media(max-width:720px){.app-shell.has-sidebar{flex-direction:column}.sidebar{width:100%;height:auto;position:static;flex-direction:row;align-items:center;padding:10px 12px;gap:8px}.sidebar-brand{border-bottom:0;margin-bottom:0;padding:0}.sidebar-nav{flex-direction:row;overflow-x:auto;justify-content:flex-end}.sidebar-nav-item{padding:8px 10px;flex-shrink:0}.sidebar-nav-item span{display:inline;font-size:12.5px}}
+@media print{.sidebar{display:none!important}}

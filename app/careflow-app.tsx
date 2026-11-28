@@ -1691,10 +1691,10 @@ export default function CareFlowApp() {
   }
 
   return (
-    <div className="app-shell">
-      <header className="topbar">
+    <div className="app-shell has-sidebar">
+      <aside className="sidebar" aria-label="Primary navigation">
         <a
-          className="brand"
+          className="brand sidebar-brand"
           href="#desk"
           aria-label="CareFlow home"
           onClick={(e) => {
@@ -1711,46 +1711,58 @@ export default function CareFlowApp() {
           </span>
         </a>
 
-        <nav className="main-nav" aria-label="Application views">
+        <nav className="sidebar-nav" aria-label="Application views">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
-              className={`nav-item ${activeTab === id ? 'active' : ''}`}
+              className={`sidebar-nav-item ${activeTab === id ? 'active' : ''}`}
               onClick={() => setActiveTab(id)}
             >
-              <Icon size={16} />
+              <Icon size={17} />
               <span>{label}</span>
             </button>
           ))}
         </nav>
 
-        <div className="top-actions">
-          <button
-            className={`button-outline split-btn ${splitMode ? 'active-split' : ''}`}
-            onClick={() => setSplitMode(!splitMode)}
-            title="Toggle Split-Screen Judge Demo Mode"
-          >
-            <Columns2 size={15} /> {splitMode ? 'Single View' : 'Split Demo'}
-          </button>
-          <button
-            className="button-outline"
-            onClick={() => handleLoadSeed('Normal Flow')}
-            title="Instant reset to Normal Flow seed"
-          >
-            <RotateCcw size={14} /> Reset
-          </button>
-          <span className="live-pill">
-            <i />{' '}
-            {demoMode
-              ? 'Demo Mode'
-              : syncError
-                ? 'Connection Failed'
-                : connected
-                  ? 'Connected to Supabase'
-                  : 'Connecting...'}
-          </span>
+        <div className="sidebar-foot">
+          <small>FACILITY</small>
+          <b>Northstar Medical Center</b>
         </div>
-      </header>
+      </aside>
+
+      <div className="workspace-shell">
+        <header className="topbar">
+          <div className="topbar-title-group">
+            <strong>{TABS.find((t) => t.id === activeTab)?.label}</strong>
+          </div>
+
+          <div className="top-actions">
+            <button
+              className={`button-outline split-btn ${splitMode ? 'active-split' : ''}`}
+              onClick={() => setSplitMode(!splitMode)}
+              title="Toggle Split-Screen Judge Demo Mode"
+            >
+              <Columns2 size={15} /> {splitMode ? 'Single View' : 'Split Demo'}
+            </button>
+            <button
+              className="button-outline"
+              onClick={() => handleLoadSeed('Normal Flow')}
+              title="Instant reset to Normal Flow seed"
+            >
+              <RotateCcw size={14} /> Reset
+            </button>
+            <span className="live-pill">
+              <i />{' '}
+              {demoMode
+                ? 'Demo Mode'
+                : syncError
+                  ? 'Connection Failed'
+                  : connected
+                    ? 'Connected to Supabase'
+                    : 'Connecting...'}
+            </span>
+          </div>
+        </header>
 
       <main className={`main-content ${splitMode ? 'split-enabled' : ''}`}>
         <div className="privacy-note">
@@ -1882,6 +1894,7 @@ export default function CareFlowApp() {
             : 'Offline Demo Mode (localStorage) · Synthetic demo data'}
         </span>
       </footer>
+      </div>
     </div>
   )
 }
