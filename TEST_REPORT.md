@@ -99,3 +99,38 @@ Executed via `node --experimental-strip-types verify-engine.mts` and `pnpm exec 
    - Slide `Diagnostics` to `2/2 ctr`, click **Run Deterministic Simulation**, show Baseline vs. Candidate Avg/P90 wait, and click **Approve Change**.
 5. **2:35–3:00 — Audit & Privacy Wrap-Up:**
    - Point out the chronological **Audit Trail** and remind judges that all data is 100% synthetic and client-side.
+
+---
+
+## 7. Supabase Multi-Device Upgrade Verification (2026-11-28)
+
+### Implemented Components
+- **PostgreSQL Schema (`supabase/migrations/001_initial_schema.sql`):** 11 tables (`facilities`, `departments`, `service_points`, `counters`, `staff_profiles`, `visits`, `queue_entries`, `token_events`, `counter_availability_events`, `audit_log`, `simulation_runs`), server-side `generate_token_id()` and `generate_passcode()` functions, `transition_visit_status()` state-machine guard, RLS policies, and `supabase_realtime` publication.
+- **Seed Scripts (`supabase/seeds/`):** `001_facility_and_departments.sql`, `002_normal_flow.sql`, `003_sudden_opd_surge.sql`, `004_counter_outage.sql`.
+- **Server Actions (`app/actions/queue-actions.ts`):** Idempotent registration (`idempotency_key`), server-enforced state transitions, Family-Sync conflict checks, atomic cross-department routing (`queue_entries`), counter availability updates, simulation persistence, deterministic seed replay, and privacy-safe caregiver pass-code lookup.
+- **Realtime Hook (`lib/hooks/use-careflow-realtime.ts`):** Live Postgres Changes subscription on `visits`, `counters`, and `audit_log` with automatic offline **Demo Mode** (`localStorage`) fallback when `.env.local` is unconfigured.
+- **Staff Auth (`app/login/page.tsx`):** Supabase email/password sign-in supporting `registration_staff`, `counter_staff`, and `administrator` roles.
+
+### Build & Typecheck Verification (Passed)
+- `pnpm exec tsc --noEmit` — **0 errors**
+- `pnpm run build` — **Passed** (Next.js 16.4.6 Turbopack; routes `/`, `/_not-found`, `/login`)
+- **Live Supabase Multi-Tab Test:** Pending user's Supabase project credentials in `.env.local` (not present in workspace).
+
+---
+
+## 8. Live Supabase Integration Test Results (2026-11-28)
+
+Executed against the live development Supabase project (`verify-supabase-live.mts`, exit code 0):
+
+1. **Schema, Grants & Initial Seed:** Verified `Northstar Medical Center`, 8 counters, and `Normal Flow` visits (`OPD-104`–`OPD-109`) in PostgreSQL. Fixed fresh-project `42501` permissions by adding explicit `GRANT` statements to `001_initial_schema.sql`.
+2. **Staff Accounts & Roles:** Created and verified 3 synthetic test accounts in `auth.users` and `staff_profiles`:
+   - `reg@careflow.test` (`registration_staff`)
+   - `staff@careflow.test` (`counter_staff`)
+   - `admin@careflow.test` (`administrator`)
+3. **Authorization & Privacy (RLS):** Confirmed `anon` key receives `0` rows from `visits` and `audit_log`, and `anon` `INSERT` into `visits` is rejected by RLS. Confirmed `public_queue_snapshot` exposes zero `passcode` or `family_group` columns, and `lookup_visit_by_passcode('CF-892K')` safely returns `OPD-104`.
+4. **Realtime Multi-Session Sync:** Independent `anonB` client subscribed to `public_queue_snapshot` and `counters` received both `counterUpdate=true` and `INSERT` for `OPD-111` (`CF-ZQ4C`) without polling or `localStorage`.
+5. **Duplicate & Concurrency Protection:** Duplicate `idempotency_key` registration was rejected; two simultaneous `atomic_call_visit` calls on `OPD-111` serialized cleanly (1 succeeded, 1 blocked with concurrency conflict).
+6. **Lifecycle Verification:** Verified `Waiting → Called → Skipped (grace_remaining=2) → Waiting (Recall) → Called` against live PostgreSQL, then cleaned up test rows so `Normal Flow` remains intact.
+7. **Remaining Limitations:**
+   - Automated browser click-through across two physical devices (e.g. laptop + phone) was not executed by this headless environment; `anonA` vs `anonB` independent Supabase Realtime clients verified cross-session sync programmatically.
+   - `Next.js` Server Action role guards (`requireStaffRole`) were verified via TypeScript & production build; interactive `/login` sign-in in your local browser should be spot-checked before presenting.

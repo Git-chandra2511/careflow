@@ -33,7 +33,6 @@ import {
 } from 'lucide-react'
 import {
   SERVICES,
-  buildSeedState,
   estimateWaitForToken,
   evaluateSurgeStatus,
   formatTimeLabel,
@@ -45,13 +44,21 @@ import {
   timeAgoLabel,
 } from '@/lib/careflow-engine'
 import { announceTokenCall, triggerQuietZonePulse } from '@/lib/careflow-media'
+import { generatePassCode } from '@/lib/careflow-store'
+import { useCareFlowRealtime } from '@/lib/hooks/use-careflow-realtime'
 import {
-  STORAGE_KEY,
-  generatePassCode,
-  loadCareFlowState,
-  resetCareFlowState,
-  saveCareFlowState,
-} from '@/lib/careflow-store'
+  approveSimulationAction,
+  callNextInServiceAction,
+  cycleCounterStatusAction,
+  loadSeedAction,
+  lookupByPasscodeAction,
+  overridePriorityAction,
+  registerVisitAction,
+  rejectSimulationAction,
+  runAndSaveSimulationAction,
+  toggleSteppingOutAction,
+  transitionTokenAction,
+} from '@/app/actions/queue-actions'
 import type {
   AuditEntry,
   CareFlowState,
@@ -79,8 +86,22 @@ const SEEDS: SeedName[] = ['Normal Flow', 'Sudden OPD Surge', 'Counter Outage']
 const statusClass = (status: string) => status.toLowerCase().replaceAll(' ', '-')
 
 export default function CareFlowApp() {
-  const [state, setState] = useState<CareFlowState>(() => buildSeedState('Normal Flow'))
-  const [hydrated, setHydrated] = useState(false)
+  const {
+    state,
+    hydrated,
+    demoMode,
+    setDemoMode,
+    supabaseReady,
+    connected,
+    syncError,
+    staffSession,
+    signOutStaff,
+    refreshSupabase,
+    setSelectedTokenId,
+    setActiveSeedLabel,
+    commitLocalState: commitState,
+    resetLocalSeed,
+  } = useCareFlowRealtime()
 
   // Navigation & split-screen demo mode
   const [activeTab, setActiveTab] = useState<ViewId>('desk')
@@ -114,51 +135,23 @@ export default function CareFlowApp() {
     Pharmacy: 2,
   })
   const [simResult, setSimResult] = useState<SimulationResult | null>(null)
+  const [simRunId, setSimRunId] = useState<string | undefined>(undefined)
   const [selectedSeed, setSelectedSeed] = useState<SeedName>('Normal Flow')
 
   // TV & notifications
   const [sound, setSound] = useState(true)
   const [notice, setNotice] = useState('')
 
-  // Hydrate from localStorage + listen for cross-tab sync
+  // Sync candidateCounts when counters hydrate
   useEffect(() => {
-    const loaded = loadCareFlowState()
-    setState(loaded)
+    if (!hydrated) return
     setCandidateCounts({
-      Registration: loaded.counters.filter((c) => c.service === 'Registration' && c.status === 'Active').length,
-      'General Consultation': loaded.counters.filter((c) => c.service === 'General Consultation' && c.status === 'Active').length,
-      Diagnostics: loaded.counters.filter((c) => c.service === 'Diagnostics' && c.status === 'Active').length,
-      Pharmacy: loaded.counters.filter((c) => c.service === 'Pharmacy' && c.status === 'Active').length,
+      Registration: state.counters.filter((c) => c.service === 'Registration' && c.status === 'Active').length,
+      'General Consultation': state.counters.filter((c) => c.service === 'General Consultation' && c.status === 'Active').length,
+      Diagnostics: state.counters.filter((c) => c.service === 'Diagnostics' && c.status === 'Active').length,
+      Pharmacy: state.counters.filter((c) => c.service === 'Pharmacy' && c.status === 'Active').length,
     })
-    setHydrated(true)
-
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && e.newValue) {
-        try {
-          const synced = JSON.parse(e.newValue) as CareFlowState
-          setState(synced)
-        } catch {
-          // ignore malformed storage
-        }
-      }
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [])
-
-  // Persist every state change
-  useEffect(() => {
-    if (hydrated) {
-      saveCareFlowState(state)
-    }
-  }, [state, hydrated])
-
-  const commitState = (updater: (prev: CareFlowState) => CareFlowState) => {
-    setState((prev) => {
-      const next = updater(prev)
-      return { ...next, lastUpdated: Date.now() }
-    })
-  }
+  }, [hydrated])
 
   const pushAudit = (
     audit: AuditEntry[],
@@ -203,7 +196,7 @@ export default function CareFlowApp() {
   }, [quietZone, currentToken?.status, currentWait?.patientsAhead])
 
   // FR-01 & FR-02: Idempotent Registration with inline validation
-  const handleRegister = () => {
+  const handleRegister = async () => {
     setFormError('')
     if (!service) {
       setFormError('Please select a valid department / service point.')
@@ -222,6 +215,27 @@ export default function CareFlowApp() {
     window.setTimeout(() => {
       registrationLock.current = false
     }, 4000)
+
+    if (!demoMode && supabaseReady) {
+      const idempotencyKey = `reg-${service}-${cleanGroup || 'none'}-${Math.floor(Date.now() / 4000)}`
+      const res = await registerVisitAction({
+        service,
+        priority,
+        group: cleanGroup,
+        idempotencyKey,
+      })
+      if (!res.ok) {
+        setFormError(res.error ?? 'Failed to register visit.')
+        return
+      }
+      if (res.data?.token) {
+        setSelectedTokenId(res.data.token.id)
+      }
+      setGroup('')
+      setNotice(res.notice ?? 'Visit registered.')
+      await refreshSupabase()
+      return
+    }
 
     const now = Date.now()
     const maxNum = Math.max(109, ...state.tokens.map((t) => Number(t.id.split('-')[1]) || 0))
@@ -272,7 +286,7 @@ export default function CareFlowApp() {
   }
 
   // FR-03, FR-04, FR-06, FR-07: Strict State Transitions + Routing + Family-Sync + Grace Recall
-  const transitionToken = (
+  const transitionToken = async (
     tokenId: string,
     targetStatus: TokenStatus,
     options?: { nextService?: 'Discharge' | ServicePoint; actor?: string },
@@ -281,6 +295,27 @@ export default function CareFlowApp() {
     if (!token) return
     if (!isValidTransition(token.status, targetStatus)) {
       setNotice(`Invalid transition: cannot move ${token.id} from ${token.status} to ${targetStatus}.`)
+      return
+    }
+
+    const nextRoute = options?.nextService ?? routeTargets[tokenId] ?? 'Discharge'
+
+    if (!demoMode && supabaseReady) {
+      const res = await transitionTokenAction({
+        tokenId,
+        targetStatus,
+        nextService: nextRoute,
+        actor: options?.actor,
+      })
+      if (!res.ok) {
+        setNotice(res.error ?? 'Transition failed.')
+        return
+      }
+      if (targetStatus === 'Called') {
+        announceTokenCall(token.id, token.service, res.data?.assignedCounterName ?? null, sound)
+      }
+      setNotice(res.notice ?? `${token.id} updated.`)
+      await refreshSupabase()
       return
     }
 
@@ -313,7 +348,6 @@ export default function CareFlowApp() {
     }
 
     // Handle Completed + optional Next-Department Routing (FR-03 Single-Active-Queue Rule)
-    const nextRoute = options?.nextService ?? routeTargets[tokenId] ?? 'Discharge'
     const isRouting = targetStatus === 'Completed' && nextRoute !== 'Discharge' && nextRoute !== token.service
 
     commitState((prev) => {
@@ -417,7 +451,13 @@ export default function CareFlowApp() {
     )
   }
 
-  const callNextInService = (targetService: ServicePoint) => {
+  const callNextInService = async (targetService: ServicePoint) => {
+    if (!demoMode && supabaseReady) {
+      const res = await callNextInServiceAction(targetService)
+      setNotice(res.ok ? res.notice ?? 'Next token called.' : res.error ?? 'Unable to call next token.')
+      if (res.ok) await refreshSupabase()
+      return
+    }
     const queue = sortServiceQueue(state.tokens, targetService)
     const eligible = queue.find((t) => !getFamilySyncConflict(t, state.tokens))
     if (!eligible) {
@@ -427,7 +467,13 @@ export default function CareFlowApp() {
     transitionToken(eligible.id, 'Called', { actor: 'Staff Console' })
   }
 
-  const toggleSteppingOut = (token: Token) => {
+  const toggleSteppingOut = async (token: Token) => {
+    if (!demoMode && supabaseReady) {
+      const res = await toggleSteppingOutAction(token.id)
+      setNotice(res.ok ? res.notice ?? 'Safe-Roam updated.' : res.error ?? 'Failed to update Safe-Roam.')
+      if (res.ok) await refreshSupabase()
+      return
+    }
     const nextStepping = !token.steppingOut
     commitState((prev) => ({
       ...prev,
@@ -447,9 +493,23 @@ export default function CareFlowApp() {
     setNotice(nextStepping ? 'Stepping Out active — staff notified.' : 'Welcome back! Staff notified of your return.')
   }
 
-  const applyPriorityOverride = () => {
+  const applyPriorityOverride = async () => {
     if (!overrideTokenId || !overrideReason.trim()) {
       setNotice('Please provide a reason for the priority override.')
+      return
+    }
+    if (!demoMode && supabaseReady) {
+      const res = await overridePriorityAction({
+        tokenId: overrideTokenId,
+        newPriority: overridePriority,
+        reason: overrideReason,
+      })
+      setNotice(res.ok ? res.notice ?? 'Priority updated.' : res.error ?? 'Failed to update priority.')
+      if (res.ok) {
+        setOverrideTokenId(null)
+        setOverrideReason('')
+        await refreshSupabase()
+      }
       return
     }
     commitState((prev) => ({
@@ -470,9 +530,15 @@ export default function CareFlowApp() {
     setOverrideReason('')
   }
 
-  const cycleCounterStatus = (counterId: string, nextStatus: CounterStatus) => {
+  const cycleCounterStatus = async (counterId: string, nextStatus: CounterStatus) => {
     const counter = state.counters.find((c) => c.id === counterId)
     if (!counter || counter.status === nextStatus) return
+    if (!demoMode && supabaseReady) {
+      const res = await cycleCounterStatusAction({ counterId, nextStatus })
+      setNotice(res.ok ? res.notice ?? 'Counter updated.' : res.error ?? 'Failed to update counter.')
+      if (res.ok) await refreshSupabase()
+      return
+    }
     commitState((prev) => ({
       ...prev,
       counters: prev.counters.map((c) => (c.id === counterId ? { ...c, status: nextStatus } : c)),
@@ -487,13 +553,34 @@ export default function CareFlowApp() {
     setNotice(`${counter.name} set to ${nextStatus}. Waiting estimates recalculated.`)
   }
 
-  const handleRunSimulation = () => {
+  const handleRunSimulation = async () => {
+    if (!demoMode && supabaseReady) {
+      const res = await runAndSaveSimulationAction(candidateCounts)
+      if (res.ok && res.data) {
+        setSimResult(res.data.result)
+        setSimRunId(res.data.simRunId)
+        return
+      }
+    }
     const res = runCounterfactualSimulation(state.tokens, state.counters, candidateCounts)
     setSimResult(res)
   }
 
-  const handleApproveSimulation = () => {
+  const handleApproveSimulation = async () => {
     if (!simResult || !simResult.feasible) return
+    if (!demoMode && supabaseReady) {
+      const res = await approveSimulationAction({
+        candidateCounts: simResult.candidateCounts,
+        baselineAvg: simResult.baseline.avgWaitMins,
+        candidateAvg: simResult.candidate.avgWaitMins,
+        simRunId,
+      })
+      setNotice(res.ok ? res.notice ?? 'Approved.' : res.error ?? 'Approval failed.')
+      setSimResult(null)
+      setSimRunId(undefined)
+      if (res.ok) await refreshSupabase()
+      return
+    }
     commitState((prev) => {
       const updatedCounters = prev.counters.map((c) => {
         const desiredActive = simResult.candidateCounts[c.service] ?? 0
@@ -518,8 +605,16 @@ export default function CareFlowApp() {
     setSimResult(null)
   }
 
-  const handleRejectSimulation = () => {
+  const handleRejectSimulation = async () => {
     if (!simResult) return
+    if (!demoMode && supabaseReady) {
+      const res = await rejectSimulationAction(simRunId)
+      setNotice(res.ok ? res.notice ?? 'Simulation rejected.' : res.error ?? 'Failed.')
+      setSimResult(null)
+      setSimRunId(undefined)
+      await refreshSupabase()
+      return
+    }
     commitState((prev) => ({
       ...prev,
       audit: pushAudit(
@@ -534,11 +629,20 @@ export default function CareFlowApp() {
     setNotice('Simulation rejected. Live counters unchanged.')
   }
 
-  const handleLoadSeed = (seed: SeedName) => {
-    const next = resetCareFlowState(seed)
-    setState(next)
+  const handleLoadSeed = async (seed: SeedName) => {
     setSelectedSeed(seed)
+    setActiveSeedLabel(seed)
     setSimResult(null)
+    setSimRunId(undefined)
+
+    if (!demoMode && supabaseReady) {
+      const res = await loadSeedAction(seed)
+      setNotice(res.ok ? res.notice ?? `Seed "${seed}" loaded.` : res.error ?? 'Seed load failed.')
+      await refreshSupabase()
+      return
+    }
+
+    const next = resetLocalSeed(seed)
     setCandidateCounts({
       Registration: next.counters.filter((c) => c.service === 'Registration' && c.status === 'Active').length,
       'General Consultation': next.counters.filter((c) => c.service === 'General Consultation' && c.status === 'Active').length,
@@ -558,7 +662,12 @@ export default function CareFlowApp() {
     }
   }
 
-  const lookupToken = () => {
+  const lookupToken = async () => {
+    if (!demoMode && supabaseReady) {
+      const res = await lookupByPasscodeAction(lookup)
+      setLookupResult(res.data?.token ?? null)
+      return
+    }
     const q = lookup.trim().toLowerCase()
     const found = state.tokens.find((t) => t.code.toLowerCase() === q || t.id.toLowerCase() === q) ?? null
     setLookupResult(found)
@@ -808,7 +917,7 @@ export default function CareFlowApp() {
                     aria-label="Switch active token"
                     className="token-switcher"
                     value={currentToken?.id ?? ''}
-                    onChange={(e) => commitState((prev) => ({ ...prev, selectedTokenId: e.target.value }))}
+                    onChange={(e) => setSelectedTokenId(e.target.value)}
                   >
                     {state.tokens.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -960,7 +1069,7 @@ export default function CareFlowApp() {
                   </span>
                   <button
                     onClick={() => {
-                      commitState((prev) => ({ ...prev, selectedTokenId: lookupResult.id }))
+                      setSelectedTokenId(lookupResult.id)
                       setNotice(`Switched to ${lookupResult.id}.`)
                     }}
                   >
@@ -1631,7 +1740,14 @@ export default function CareFlowApp() {
             <RotateCcw size={14} /> Reset
           </button>
           <span className="live-pill">
-            <i /> Live Sync
+            <i />{' '}
+            {demoMode
+              ? 'Demo Mode'
+              : syncError
+                ? 'Connection Failed'
+                : connected
+                  ? 'Connected to Supabase'
+                  : 'Connecting...'}
           </span>
         </div>
       </header>
@@ -1639,9 +1755,46 @@ export default function CareFlowApp() {
       <main className={`main-content ${splitMode ? 'split-enabled' : ''}`}>
         <div className="privacy-note">
           <ShieldCheck size={15} />
-          <span>Prototype uses synthetic data only (localStorage). Does not diagnose or assign clinical urgency.</span>
+          <span>
+            {!demoMode && supabaseReady
+              ? connected && !syncError
+                ? 'Connected to Supabase (PostgreSQL + Realtime) · Synthetic data only.'
+                : `Supabase Connection Issue (${syncError ?? 'Not connected'}) · Check .env.local or migrations.`
+              : 'Demo Mode (localStorage) · Synthetic data only · Configure .env.local for Supabase multi-device sync.'}
+          </span>
           <span className="privacy-separator">·</span>
           <span>Seed: {state.activeSeed}</span>
+          {supabaseReady && !demoMode && (
+            <>
+              <span className="privacy-separator">·</span>
+              {staffSession ? (
+                <span>
+                  Signed in: <b>{staffSession.displayName}</b> ({staffSession.role}){' '}
+                  <button className="tiny-link" onClick={signOutStaff}>
+                    Sign Out
+                  </button>
+                </span>
+              ) : (
+                <a className="tiny-link" href="/login">
+                  Staff Sign-In
+                </a>
+              )}
+            </>
+          )}
+          {supabaseReady && (
+            <>
+              <span className="privacy-separator">·</span>
+              <button
+                className="tiny-link"
+                onClick={() => {
+                  setDemoMode(!demoMode)
+                  setNotice(!demoMode ? 'Switched to offline Demo Mode (localStorage).' : 'Switched to Live Supabase Realtime.')
+                }}
+              >
+                {demoMode ? 'Switch to Live Supabase' : 'Switch to Demo Mode'}
+              </button>
+            </>
+          )}
         </div>
 
         <div className="judge-demo-bar">
@@ -1723,7 +1876,11 @@ export default function CareFlowApp() {
 
       <footer className="app-footer">
         <span>© 2026 CareFlow · Team Pookie Coder (Leader: Chandra Kumar Choubey) · HD-01</span>
-        <span>Frontend-only prototype · localStorage synchronized · Zero external backend</span>
+        <span>
+          {!demoMode && supabaseReady
+            ? 'Supabase PostgreSQL + Realtime synchronized · Synthetic demo data'
+            : 'Offline Demo Mode (localStorage) · Synthetic demo data'}
+        </span>
       </footer>
     </div>
   )

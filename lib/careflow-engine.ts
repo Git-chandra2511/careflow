@@ -45,7 +45,7 @@ export function isValidTransition(from: TokenStatus, to: TokenStatus): boolean {
 
 export function formatTimeLabel(ts: number): string {
   const d = new Date(ts)
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
 }
 
 export function timeAgoLabel(ts: number, now = Date.now()): string {
