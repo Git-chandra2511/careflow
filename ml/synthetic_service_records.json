@@ -1,0 +1,2226 @@
+{
+  "experimentNote": "SYNTHETIC EXPERIMENT DATA ONLY — NOT REAL HOSPITAL RECORDS",
+  "quality": {
+    "totalRaw": 246,
+    "validCount": 240,
+    "excludedMissingTimestamps": 2,
+    "excludedNonPositiveDuration": 2,
+    "excludedOutlierOver180m": 2
+  },
+  "records": [
+    {
+      "syntheticId": "SYN-001",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-01T02:36:00.000Z",
+      "completedAt": "2026-11-01T02:43:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-002",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-01T03:06:00.000Z",
+      "completedAt": "2026-11-01T03:11:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-003",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-01T03:32:00.000Z",
+      "completedAt": "2026-11-01T03:40:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-004",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-01T03:51:00.000Z",
+      "completedAt": "2026-11-01T03:57:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-005",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-01T04:22:00.000Z",
+      "completedAt": "2026-11-01T04:28:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-006",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-01T04:41:00.000Z",
+      "completedAt": "2026-11-01T04:57:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-007",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-01T05:11:00.000Z",
+      "completedAt": "2026-11-01T05:18:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-008",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-01T05:39:00.000Z",
+      "completedAt": "2026-11-01T05:52:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-009",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-01T06:05:00.000Z",
+      "completedAt": "2026-11-01T06:13:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-010",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-01T06:35:00.000Z",
+      "completedAt": "2026-11-01T06:44:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-011",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-01T06:50:00.000Z",
+      "completedAt": "2026-11-01T07:09:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-012",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-01T07:26:00.000Z",
+      "completedAt": "2026-11-01T07:31:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-013",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-01T07:47:00.000Z",
+      "completedAt": "2026-11-01T07:59:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-014",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-01T08:15:00.000Z",
+      "completedAt": "2026-11-01T08:20:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-015",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-01T08:41:00.000Z",
+      "completedAt": "2026-11-01T08:59:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-016",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-01T09:09:00.000Z",
+      "completedAt": "2026-11-01T09:14:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-017",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-01T09:29:00.000Z",
+      "completedAt": "2026-11-01T09:44:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-018",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-01T09:59:00.000Z",
+      "completedAt": "2026-11-01T10:15:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-019",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-01T10:24:00.000Z",
+      "completedAt": "2026-11-01T10:36:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-020",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-01T10:47:00.000Z",
+      "completedAt": null
+    },
+    {
+      "syntheticId": "SYN-021",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-01T11:14:00.000Z",
+      "completedAt": "2026-11-01T11:31:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-022",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-01T11:43:00.000Z",
+      "completedAt": "2026-11-01T11:46:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-023",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-01T12:06:00.000Z",
+      "completedAt": "2026-11-01T12:16:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-024",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-01T12:39:00.000Z",
+      "completedAt": "2026-11-01T12:48:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-025",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-02T02:35:00.000Z",
+      "completedAt": "2026-11-02T02:39:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-026",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-02T03:01:00.000Z",
+      "completedAt": "2026-11-02T03:09:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-027",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-02T03:22:00.000Z",
+      "completedAt": "2026-11-02T03:29:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-028",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-02T03:54:00.000Z",
+      "completedAt": "2026-11-02T04:06:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-029",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-02T04:15:00.000Z",
+      "completedAt": "2026-11-02T04:21:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-030",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-02T04:44:00.000Z",
+      "completedAt": "2026-11-02T04:53:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-031",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-02T05:14:00.000Z",
+      "completedAt": "2026-11-02T05:28:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-032",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-02T05:33:00.000Z",
+      "completedAt": "2026-11-02T05:39:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-033",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-02T05:58:00.000Z",
+      "completedAt": "2026-11-02T06:06:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-034",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-02T06:35:00.000Z",
+      "completedAt": "2026-11-02T06:45:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-035",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-02T06:53:00.000Z",
+      "completedAt": "2026-11-02T07:01:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-036",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-02T07:26:00.000Z",
+      "completedAt": "2026-11-02T07:41:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-037",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-02T07:47:00.000Z",
+      "completedAt": "2026-11-02T08:05:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-038",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-02T08:12:00.000Z",
+      "completedAt": "2026-11-02T08:24:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-039",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-02T08:36:00.000Z",
+      "completedAt": "2026-11-02T08:41:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-040",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-02T09:07:00.000Z",
+      "completedAt": "2026-11-02T09:11:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-041",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-02T09:26:00.000Z",
+      "completedAt": "2026-11-02T09:36:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-042",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-02T09:58:00.000Z",
+      "completedAt": "2026-11-02T09:53:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-043",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-02T10:20:00.000Z",
+      "completedAt": "2026-11-02T10:28:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-044",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-02T10:55:00.000Z",
+      "completedAt": "2026-11-02T11:08:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-045",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-02T11:21:00.000Z",
+      "completedAt": "2026-11-02T11:27:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-046",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-02T11:46:00.000Z",
+      "completedAt": "2026-11-02T12:03:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-047",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-02T12:03:00.000Z",
+      "completedAt": "2026-11-02T12:18:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-048",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-02T12:30:00.000Z",
+      "completedAt": "2026-11-02T12:38:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-049",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T02:30:00.000Z",
+      "completedAt": "2026-11-03T02:36:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-050",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-03T02:57:00.000Z",
+      "completedAt": "2026-11-03T03:05:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-051",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T03:28:00.000Z",
+      "completedAt": "2026-11-03T03:32:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-052",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T03:51:00.000Z",
+      "completedAt": "2026-11-03T04:02:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-053",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T04:23:00.000Z",
+      "completedAt": "2026-11-03T04:36:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-054",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-03T04:41:00.000Z",
+      "completedAt": "2026-11-03T04:59:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-055",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T05:14:00.000Z",
+      "completedAt": "2026-11-03T05:22:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-056",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T05:34:00.000Z",
+      "completedAt": "2026-11-03T05:50:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-057",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T06:02:00.000Z",
+      "completedAt": "2026-11-03T06:16:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-058",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T06:30:00.000Z",
+      "completedAt": "2026-11-03T06:47:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-059",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T06:50:00.000Z",
+      "completedAt": "2026-11-03T06:59:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-060",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T07:20:00.000Z",
+      "completedAt": "2026-11-03T07:26:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-061",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T07:43:00.000Z",
+      "completedAt": "2026-11-03T07:52:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-062",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T08:13:00.000Z",
+      "completedAt": "2026-11-03T08:22:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-063",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T08:37:00.000Z",
+      "completedAt": "2026-11-03T08:49:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-064",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T09:10:00.000Z",
+      "completedAt": "2026-11-03T09:24:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-065",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T09:27:00.000Z",
+      "completedAt": "2026-11-03T09:39:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-066",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T09:53:00.000Z",
+      "completedAt": "2026-11-03T10:00:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-067",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T10:18:00.000Z",
+      "completedAt": "2026-11-03T10:25:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-068",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T10:45:00.000Z",
+      "completedAt": "2026-11-03T10:51:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-069",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T11:10:00.000Z",
+      "completedAt": "2026-11-03T11:21:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-070",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-03T11:37:00.000Z",
+      "completedAt": "2026-11-03T11:41:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-071",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-03T12:04:00.000Z",
+      "completedAt": "2026-11-03T12:10:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-072",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-03T12:34:00.000Z",
+      "completedAt": "2026-11-03T12:50:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-073",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-04T02:36:00.000Z",
+      "completedAt": "2026-11-04T02:50:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-074",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-04T03:03:00.000Z",
+      "completedAt": "2026-11-04T03:07:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-075",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-04T03:31:00.000Z",
+      "completedAt": "2026-11-04T03:48:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-076",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T03:56:00.000Z",
+      "completedAt": "2026-11-04T04:07:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-077",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T04:20:00.000Z",
+      "completedAt": "2026-11-04T04:31:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-078",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T04:50:00.000Z",
+      "completedAt": "2026-11-04T05:05:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-079",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T05:10:00.000Z",
+      "completedAt": "2026-11-04T05:15:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-080",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T05:43:00.000Z",
+      "completedAt": "2026-11-04T05:48:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-081",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T06:09:00.000Z",
+      "completedAt": "2026-11-04T06:25:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-082",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T06:25:00.000Z",
+      "completedAt": "2026-11-04T06:38:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-083",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-04T06:54:00.000Z",
+      "completedAt": "2026-11-04T07:12:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-084",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T07:21:00.000Z",
+      "completedAt": "2026-11-04T07:38:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-085",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T07:44:00.000Z",
+      "completedAt": null
+    },
+    {
+      "syntheticId": "SYN-086",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T08:13:00.000Z",
+      "completedAt": "2026-11-04T08:19:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-087",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T08:36:00.000Z",
+      "completedAt": "2026-11-04T08:50:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-088",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T09:11:00.000Z",
+      "completedAt": "2026-11-04T09:22:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-089",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-04T09:37:00.000Z",
+      "completedAt": "2026-11-04T09:45:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-090",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-04T09:57:00.000Z",
+      "completedAt": "2026-11-04T10:10:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-091",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T10:27:00.000Z",
+      "completedAt": "2026-11-04T10:31:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-092",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-04T10:49:00.000Z",
+      "completedAt": "2026-11-04T10:56:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-093",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T11:17:00.000Z",
+      "completedAt": "2026-11-04T11:21:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-094",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-04T11:36:00.000Z",
+      "completedAt": "2026-11-04T11:49:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-095",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T12:11:00.000Z",
+      "completedAt": "2026-11-04T12:24:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-096",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-04T12:33:00.000Z",
+      "completedAt": "2026-11-04T12:45:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-097",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T02:37:00.000Z",
+      "completedAt": "2026-11-05T02:43:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-098",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T03:06:00.000Z",
+      "completedAt": "2026-11-05T03:20:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-099",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T03:32:00.000Z",
+      "completedAt": "2026-11-05T03:39:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-100",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T03:56:00.000Z",
+      "completedAt": "2026-11-05T03:59:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-101",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-05T04:14:00.000Z",
+      "completedAt": "2026-11-05T04:29:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-102",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T04:42:00.000Z",
+      "completedAt": "2026-11-05T04:51:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-103",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T05:09:00.000Z",
+      "completedAt": "2026-11-05T05:27:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-104",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T05:38:00.000Z",
+      "completedAt": "2026-11-05T05:45:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-105",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T06:05:00.000Z",
+      "completedAt": "2026-11-05T06:11:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-106",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T06:34:00.000Z",
+      "completedAt": "2026-11-05T06:47:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-107",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T07:01:00.000Z",
+      "completedAt": "2026-11-05T07:10:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-108",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T07:20:00.000Z",
+      "completedAt": "2026-11-05T07:25:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-109",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-05T07:42:00.000Z",
+      "completedAt": "2026-11-05T07:48:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-110",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T08:19:00.000Z",
+      "completedAt": "2026-11-05T08:24:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-111",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T08:44:00.000Z",
+      "completedAt": "2026-11-05T08:57:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-112",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T09:00:00.000Z",
+      "completedAt": "2026-11-05T09:11:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-113",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T09:33:00.000Z",
+      "completedAt": "2026-11-05T13:33:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-114",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-05T09:57:00.000Z",
+      "completedAt": "2026-11-05T10:03:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-115",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T10:25:00.000Z",
+      "completedAt": "2026-11-05T10:37:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-116",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-05T10:52:00.000Z",
+      "completedAt": "2026-11-05T11:03:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-117",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T11:21:00.000Z",
+      "completedAt": "2026-11-05T11:24:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-118",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T11:38:00.000Z",
+      "completedAt": "2026-11-05T11:52:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-119",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-05T12:10:00.000Z",
+      "completedAt": "2026-11-05T12:24:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-120",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-05T12:36:00.000Z",
+      "completedAt": "2026-11-05T12:50:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-121",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T02:34:00.000Z",
+      "completedAt": "2026-11-06T02:45:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-122",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T02:57:00.000Z",
+      "completedAt": "2026-11-06T03:10:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-123",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T03:28:00.000Z",
+      "completedAt": "2026-11-06T03:31:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-124",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-06T03:48:00.000Z",
+      "completedAt": "2026-11-06T04:06:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-125",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T04:18:00.000Z",
+      "completedAt": "2026-11-06T04:23:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-126",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T04:50:00.000Z",
+      "completedAt": "2026-11-06T04:57:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-127",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T05:09:00.000Z",
+      "completedAt": "2026-11-06T05:17:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-128",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T05:41:00.000Z",
+      "completedAt": "2026-11-06T05:55:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-129",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-06T06:03:00.000Z",
+      "completedAt": "2026-11-06T06:18:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-130",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T06:30:00.000Z",
+      "completedAt": "2026-11-06T06:45:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-131",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T06:58:00.000Z",
+      "completedAt": "2026-11-06T07:13:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-132",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-06T07:27:00.000Z",
+      "completedAt": "2026-11-06T07:41:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-133",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T07:42:00.000Z",
+      "completedAt": "2026-11-06T07:53:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-134",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-06T08:16:00.000Z",
+      "completedAt": "2026-11-06T08:22:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-135",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-06T08:41:00.000Z",
+      "completedAt": "2026-11-06T08:57:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-136",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-06T09:05:00.000Z",
+      "completedAt": "2026-11-06T09:12:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-137",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T09:34:00.000Z",
+      "completedAt": "2026-11-06T09:41:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-138",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-06T09:55:00.000Z",
+      "completedAt": "2026-11-06T09:59:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-139",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T10:20:00.000Z",
+      "completedAt": "2026-11-06T10:24:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-140",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T10:47:00.000Z",
+      "completedAt": "2026-11-06T11:01:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-141",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T11:10:00.000Z",
+      "completedAt": "2026-11-06T11:23:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-142",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T11:47:00.000Z",
+      "completedAt": "2026-11-06T11:53:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-143",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-06T12:08:00.000Z",
+      "completedAt": "2026-11-06T12:10:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-144",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-06T12:29:00.000Z",
+      "completedAt": "2026-11-06T12:44:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-145",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-07T02:36:00.000Z",
+      "completedAt": "2026-11-07T02:49:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-146",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T03:00:00.000Z",
+      "completedAt": "2026-11-07T03:05:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-147",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T03:22:00.000Z",
+      "completedAt": "2026-11-07T03:26:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-148",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T03:52:00.000Z",
+      "completedAt": "2026-11-07T04:06:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-149",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T04:22:00.000Z",
+      "completedAt": "2026-11-07T04:38:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-150",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T04:41:00.000Z",
+      "completedAt": "2026-11-07T04:49:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-151",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T05:12:00.000Z",
+      "completedAt": "2026-11-07T05:27:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-152",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T05:34:00.000Z",
+      "completedAt": "2026-11-07T05:41:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-153",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T06:07:00.000Z",
+      "completedAt": "2026-11-07T06:21:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-154",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T06:31:00.000Z",
+      "completedAt": "2026-11-07T06:44:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-155",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-07T06:52:00.000Z",
+      "completedAt": "2026-11-07T07:02:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-156",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T07:16:00.000Z",
+      "completedAt": "2026-11-07T07:11:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-157",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T07:53:00.000Z",
+      "completedAt": "2026-11-07T08:06:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-158",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T08:16:00.000Z",
+      "completedAt": "2026-11-07T08:31:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-159",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T08:34:00.000Z",
+      "completedAt": "2026-11-07T08:41:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-160",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T09:07:00.000Z",
+      "completedAt": "2026-11-07T09:13:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-161",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T09:33:00.000Z",
+      "completedAt": "2026-11-07T09:39:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-162",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-07T09:59:00.000Z",
+      "completedAt": "2026-11-07T10:05:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-163",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T10:26:00.000Z",
+      "completedAt": "2026-11-07T10:40:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-164",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T10:51:00.000Z",
+      "completedAt": "2026-11-07T11:03:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-165",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T11:10:00.000Z",
+      "completedAt": "2026-11-07T11:19:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-166",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T11:42:00.000Z",
+      "completedAt": "2026-11-07T11:50:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-167",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T12:07:00.000Z",
+      "completedAt": "2026-11-07T12:19:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-168",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-07T12:28:00.000Z",
+      "completedAt": "2026-11-07T12:33:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-169",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T02:37:00.000Z",
+      "completedAt": "2026-11-08T02:41:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-170",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T03:06:00.000Z",
+      "completedAt": "2026-11-08T03:11:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-171",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-08T03:24:00.000Z",
+      "completedAt": "2026-11-08T03:29:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-172",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-08T03:48:00.000Z",
+      "completedAt": "2026-11-08T03:58:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-173",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-08T04:24:00.000Z",
+      "completedAt": "2026-11-08T04:42:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-174",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-08T04:43:00.000Z",
+      "completedAt": "2026-11-08T05:02:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-175",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T05:07:00.000Z",
+      "completedAt": "2026-11-08T05:23:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-176",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T05:32:00.000Z",
+      "completedAt": "2026-11-08T05:37:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-177",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-08T06:01:00.000Z",
+      "completedAt": "2026-11-08T06:20:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-178",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T06:28:00.000Z",
+      "completedAt": "2026-11-08T06:36:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-179",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-08T06:57:00.000Z",
+      "completedAt": "2026-11-08T07:15:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-180",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T07:24:00.000Z",
+      "completedAt": "2026-11-08T07:38:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-181",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T07:42:00.000Z",
+      "completedAt": "2026-11-08T07:48:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-182",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T08:17:00.000Z",
+      "completedAt": "2026-11-08T08:31:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-183",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T08:35:00.000Z",
+      "completedAt": "2026-11-08T08:51:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-184",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T09:04:00.000Z",
+      "completedAt": "2026-11-08T09:12:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-185",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T09:26:00.000Z",
+      "completedAt": "2026-11-08T09:41:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-186",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T09:52:00.000Z",
+      "completedAt": "2026-11-08T10:07:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-187",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T10:19:00.000Z",
+      "completedAt": "2026-11-08T10:24:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-188",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-08T10:46:00.000Z",
+      "completedAt": "2026-11-08T10:51:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-189",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-08T11:12:00.000Z",
+      "completedAt": "2026-11-08T11:18:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-190",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T11:39:00.000Z",
+      "completedAt": "2026-11-08T11:44:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-191",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T12:13:00.000Z",
+      "completedAt": "2026-11-08T12:16:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-192",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-08T12:30:00.000Z",
+      "completedAt": "2026-11-08T12:44:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-193",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-09T02:33:00.000Z",
+      "completedAt": "2026-11-09T02:47:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-194",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-09T03:03:00.000Z",
+      "completedAt": "2026-11-09T03:11:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-195",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-09T03:27:00.000Z",
+      "completedAt": "2026-11-09T03:33:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-196",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-09T03:56:00.000Z",
+      "completedAt": "2026-11-09T04:08:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-197",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-09T04:15:00.000Z",
+      "completedAt": "2026-11-09T04:28:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-198",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-09T04:44:00.000Z",
+      "completedAt": "2026-11-09T04:50:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-199",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-09T05:13:00.000Z",
+      "completedAt": "2026-11-09T05:21:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-200",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-09T05:42:00.000Z",
+      "completedAt": "2026-11-09T05:51:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-201",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-09T06:07:00.000Z",
+      "completedAt": "2026-11-09T06:22:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-202",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-09T06:30:00.000Z",
+      "completedAt": "2026-11-09T06:45:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-203",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-09T06:55:00.000Z",
+      "completedAt": "2026-11-09T07:04:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-204",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-09T07:24:00.000Z",
+      "completedAt": "2026-11-09T11:24:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-205",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-09T07:52:00.000Z",
+      "completedAt": "2026-11-09T08:08:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-206",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-09T08:16:00.000Z",
+      "completedAt": "2026-11-09T08:27:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-207",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-09T08:43:00.000Z",
+      "completedAt": "2026-11-09T09:00:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-208",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-09T09:05:00.000Z",
+      "completedAt": "2026-11-09T09:12:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-209",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-09T09:27:00.000Z",
+      "completedAt": "2026-11-09T09:39:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-210",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-09T10:01:00.000Z",
+      "completedAt": "2026-11-09T10:16:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-211",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-09T10:26:00.000Z",
+      "completedAt": "2026-11-09T10:38:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-212",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-09T10:53:00.000Z",
+      "completedAt": "2026-11-09T10:57:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-213",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-09T11:17:00.000Z",
+      "completedAt": "2026-11-09T11:29:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-214",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-09T11:47:00.000Z",
+      "completedAt": "2026-11-09T11:58:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-215",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-09T12:07:00.000Z",
+      "completedAt": "2026-11-09T12:13:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-216",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-09T12:38:00.000Z",
+      "completedAt": "2026-11-09T12:46:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-217",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T02:31:00.000Z",
+      "completedAt": "2026-11-10T02:37:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-218",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T03:06:00.000Z",
+      "completedAt": "2026-11-10T03:20:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-219",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T03:24:00.000Z",
+      "completedAt": "2026-11-10T03:34:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-220",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T03:59:00.000Z",
+      "completedAt": "2026-11-10T04:05:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-221",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T04:24:00.000Z",
+      "completedAt": "2026-11-10T04:40:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-222",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T04:46:00.000Z",
+      "completedAt": "2026-11-10T04:53:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-223",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-10T05:07:00.000Z",
+      "completedAt": "2026-11-10T05:23:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-224",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T05:34:00.000Z",
+      "completedAt": "2026-11-10T05:47:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-225",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T06:01:00.000Z",
+      "completedAt": "2026-11-10T06:07:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-226",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T06:27:00.000Z",
+      "completedAt": "2026-11-10T06:40:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-227",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T07:01:00.000Z",
+      "completedAt": "2026-11-10T07:14:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-228",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T07:22:00.000Z",
+      "completedAt": "2026-11-10T07:29:12.000Z"
+    },
+    {
+      "syntheticId": "SYN-229",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T07:44:00.000Z",
+      "completedAt": "2026-11-10T07:49:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-230",
+      "isSynthetic": true,
+      "department": "Pharmacy",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T08:09:00.000Z",
+      "completedAt": "2026-11-10T08:16:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-231",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-10T08:41:00.000Z",
+      "completedAt": "2026-11-10T08:49:00.000Z"
+    },
+    {
+      "syntheticId": "SYN-232",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T09:01:00.000Z",
+      "completedAt": "2026-11-10T09:14:24.000Z"
+    },
+    {
+      "syntheticId": "SYN-233",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T09:28:00.000Z",
+      "completedAt": "2026-11-10T09:32:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-234",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T09:56:00.000Z",
+      "completedAt": "2026-11-10T10:09:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-235",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-10T10:23:00.000Z",
+      "completedAt": "2026-11-10T10:39:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-236",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-10T10:50:00.000Z",
+      "completedAt": "2026-11-10T11:07:36.000Z"
+    },
+    {
+      "syntheticId": "SYN-237",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Staff-flagged urgent",
+      "serviceStartedAt": "2026-11-10T11:18:00.000Z",
+      "completedAt": "2026-11-10T11:22:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-238",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Senior / Assisted",
+      "serviceStartedAt": "2026-11-10T11:43:00.000Z",
+      "completedAt": "2026-11-10T11:59:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-239",
+      "isSynthetic": true,
+      "department": "Diagnostics",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T12:09:00.000Z",
+      "completedAt": "2026-11-10T12:21:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-240",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000103",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-10T12:39:00.000Z",
+      "completedAt": "2026-11-10T12:51:06.000Z"
+    },
+    {
+      "syntheticId": "SYN-241",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-11T02:34:00.000Z",
+      "completedAt": "2026-11-11T02:40:54.000Z"
+    },
+    {
+      "syntheticId": "SYN-242",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000102",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-11T02:58:00.000Z",
+      "completedAt": "2026-11-11T03:13:48.000Z"
+    },
+    {
+      "syntheticId": "SYN-243",
+      "isSynthetic": true,
+      "department": "General Consultation",
+      "doctorId": "10000000-0000-0000-0000-000000000101",
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-11T03:27:00.000Z",
+      "completedAt": "2026-11-11T03:36:42.000Z"
+    },
+    {
+      "syntheticId": "SYN-244",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-11T03:56:00.000Z",
+      "completedAt": "2026-11-11T04:01:30.000Z"
+    },
+    {
+      "syntheticId": "SYN-245",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-11T04:16:00.000Z",
+      "completedAt": "2026-11-11T04:20:18.000Z"
+    },
+    {
+      "syntheticId": "SYN-246",
+      "isSynthetic": true,
+      "department": "Registration",
+      "doctorId": null,
+      "priority": "Normal",
+      "serviceStartedAt": "2026-11-11T04:41:00.000Z",
+      "completedAt": "2026-11-11T04:47:12.000Z"
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "modelVersion": "ridge-v1-synthetic-exp",
+  "algorithm": "RidgeRegression(lambda=1.0)",
+  "isSyntheticExperiment": true,
+  "realHospitalRecordsObserved": 2,
+  "enabledByDefault": false,
+  "improvedOnSyntheticHeldOut": true,
+  "features": [
+    "dept_registration",
+    "dept_general_consultation",
+    "dept_diagnostics",
+    "dept_pharmacy",
+    "doc_divyanshi_sharma",
+    "doc_vikram_rao",
+    "doc_meera_sen",
+    "priority_senior_assisted",
+    "priority_staff_urgent",
+    "time_sin_hour",
+    "time_cos_hour",
+    "recent_dept_rolling_avg"
+  ],
+  "departments": [
+    "Registration",
+    "General Consultation",
+    "Diagnostics",
+    "Pharmacy"
+  ],
+  "doctors": [
+    "10000000-0000-0000-0000-000000000101",
+    "10000000-0000-0000-0000-000000000102",
+    "10000000-0000-0000-0000-000000000103"
+  ],
+  "preprocessing": {
+    "means": [
+      0.266667,
+      0.272222,
+      0.233333,
+      0.227778,
+      0.1,
+      0.072222,
+      0.1,
+      0.194444,
+      0.105556,
+      0.6775,
+      -0.250415,
+      10.718041
+    ],
+    "stds": [
+      0.442217,
+      0.445104,
+      0.422953,
+      0.419398,
+      0.3,
+      0.258856,
+      0.3,
+      0.395772,
+      0.307268,
+      0.33432,
+      0.605406,
+      4.047653
+    ]
+  },
+  "weights": [
+    -1.880397,
+    0.667071,
+    2.222393,
+    -0.966479,
+    0.140091,
+    0.668226,
+    0.273049,
+    0.74346,
+    0.614267,
+    0.8551,
+    -0.447978,
+    0.215541
+  ],
+  "bias": 10.653889,
+  "clampRangeMins": [
+    2,
+    90
+  ],
+  "evaluation": {
+    "datasetType": "synthetic_experiment",
+    "splitStrategy": "chronological_75_25",
+    "totalRawRecords": 246,
+    "validRecords": 240,
+    "trainCount": 180,
+    "testCount": 60,
+    "baselineMaeMins": 1.399,
+    "modelMaeMins": 1.224,
+    "baselineRmseMins": 1.814,
+    "modelRmseMins": 1.441
+  }
+}

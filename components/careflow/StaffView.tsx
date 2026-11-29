@@ -8,7 +8,9 @@ import {
   Loader2,
   Pause,
   Play,
+  Search,
   ShieldCheck,
+  Sparkles,
   Stethoscope,
   UserCheck,
   XCircle,
@@ -74,6 +76,8 @@ export function StaffView({
   const [overrideTokenId, setOverrideTokenId] = useState<string | null>(null)
   const [overridePriority, setOverridePriority] = useState<PriorityTier>('Senior / Assisted')
   const [overrideReason, setOverrideReason] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [quickFilter, setQuickFilter] = useState<'all' | 'waiting' | 'skipped' | 'urgent'>('all')
 
   const allVisible = sortActiveQueueDisplay(tokens, staffFilter)
   const visibleTokens = allVisible.filter((t) => {
@@ -85,18 +89,38 @@ export function StaffView({
   const currentActiveTokens = visibleTokens.filter(
     (t) => t.status === 'In Service' || t.status === 'Called',
   )
-  const queueTokens = visibleTokens.filter(
+  const rawQueueTokens = visibleTokens.filter(
     (t) => t.status !== 'In Service' && t.status !== 'Called',
   )
+
+  const waitingCount = rawQueueTokens.filter((t) => t.status === 'Waiting' || t.status === 'Registered').length
+  const skippedCount = rawQueueTokens.filter((t) => t.status === 'Skipped').length
+  const urgentCount = rawQueueTokens.filter((t) => t.priority !== 'Normal').length
+
+  const q = searchQuery.trim().toLowerCase()
+  const queueTokens = rawQueueTokens.filter((t) => {
+    if (quickFilter === 'waiting' && t.status !== 'Waiting' && t.status !== 'Registered') return false
+    if (quickFilter === 'skipped' && t.status !== 'Skipped') return false
+    if (quickFilter === 'urgent' && t.priority === 'Normal') return false
+    if (!q) return true
+    const docName = (doctors.find((d) => d.id === t.preferredDoctorId || d.id === t.assignedDoctorId)?.name ?? '').toLowerCase()
+    return (
+      t.id.toLowerCase().includes(q) ||
+      t.service.toLowerCase().includes(q) ||
+      t.group.toLowerCase().includes(q) ||
+      docName.includes(q)
+    )
+  })
 
   const filteredCounters = counters.filter(
     (c) => staffFilter === 'All services' || c.service === staffFilter,
   )
+  const activeCounterCount = filteredCounters.filter((c) => c.status === 'Active').length
 
   const activeCallDoctorId =
     doctorFilter !== 'all' && doctorFilter !== 'shared' ? doctorFilter : null
   const nextWaitingToken =
-    queueTokens.find((t) => t.status === 'Waiting' || t.status === 'Registered') ?? null
+    rawQueueTokens.find((t) => t.status === 'Waiting' || t.status === 'Registered') ?? null
   const callNextTargetService: ServicePoint | null =
     staffFilter !== 'All services' ? staffFilter : nextWaitingToken?.service ?? null
 
@@ -126,20 +150,74 @@ export function StaffView({
         </div>
       )}
 
+      <section className="cf-staff-kpi-strip" aria-label="Live queue quick filters">
+        <button
+          type="button"
+          className={`cf-staff-kpi cf-kpi-cyan ${quickFilter === 'all' ? 'is-active' : ''}`}
+          onClick={() => setQuickFilter('all')}
+        >
+          <span>Called / In Service</span>
+          <strong>{currentActiveTokens.length}</strong>
+          <small>Active at counters</small>
+        </button>
+        <button
+          type="button"
+          className={`cf-staff-kpi cf-kpi-emerald ${quickFilter === 'waiting' ? 'is-active' : ''}`}
+          onClick={() => setQuickFilter((p) => (p === 'waiting' ? 'all' : 'waiting'))}
+        >
+          <span>Waiting in Line</span>
+          <strong>{waitingCount}</strong>
+          <small>Tap to filter waiting</small>
+        </button>
+        <button
+          type="button"
+          className={`cf-staff-kpi cf-kpi-amber ${quickFilter === 'urgent' ? 'is-active' : ''}`}
+          onClick={() => setQuickFilter((p) => (p === 'urgent' ? 'all' : 'urgent'))}
+        >
+          <span>Urgent / Assisted</span>
+          <strong>{urgentCount}</strong>
+          <small>Priority tokens</small>
+        </button>
+        <button
+          type="button"
+          className={`cf-staff-kpi cf-kpi-violet ${quickFilter === 'skipped' ? 'is-active' : ''}`}
+          onClick={() => setQuickFilter((p) => (p === 'skipped' ? 'all' : 'skipped'))}
+        >
+          <span>Skipped (Grace)</span>
+          <strong>{skippedCount}</strong>
+          <small>Ready for recall</small>
+        </button>
+        <div className="cf-staff-kpi cf-kpi-indigo">
+          <span>Active Counters</span>
+          <strong>
+            {activeCounterCount} / {filteredCounters.length}
+          </strong>
+          <small>{staffFilter === 'All services' ? 'All departments' : staffFilter}</small>
+        </div>
+      </section>
+
       <section className="cf-card cf-staff-controls" aria-label="Department and counter controls">
         <div className="cf-staff-toolbar">
           <div className="cf-filter-pills" role="tablist" aria-label="Filter by department">
-            {(['All services', ...SERVICES] as const).map((item) => (
-              <button
-                key={item}
-                role="tab"
-                aria-selected={staffFilter === item}
-                className={`cf-pill-tab ${staffFilter === item ? 'active' : ''}`}
-                onClick={() => onFilterChange(item)}
-              >
-                {item}
-              </button>
-            ))}
+            {(['All services', ...SERVICES] as const).map((item) => {
+              const deptCount = tokens.filter(
+                (t) =>
+                  (item === 'All services' || t.service === item) &&
+                  ['Registered', 'Waiting', 'Skipped'].includes(t.status),
+              ).length
+              return (
+                <button
+                  key={item}
+                  role="tab"
+                  aria-selected={staffFilter === item}
+                  className={`cf-pill-tab ${staffFilter === item ? 'active' : ''}`}
+                  onClick={() => onFilterChange(item)}
+                >
+                  <span>{item}</span>
+                  <span className="cf-pill-count">{deptCount}</span>
+                </button>
+              )
+            })}
           </div>
 
           <div className="cf-staff-right-tools">
@@ -197,21 +275,21 @@ export function StaffView({
               <div className="cf-counter-actions">
                 <button
                   disabled={anyPending || c.status === 'Active'}
-                  className={c.status === 'Active' ? 'is-selected' : ''}
+                  className={`cf-btn-open ${c.status === 'Active' ? 'is-selected' : ''}`}
                   onClick={() => onCycleCounter(c.id, 'Active')}
                 >
                   <Play size={11} /> Active
                 </button>
                 <button
                   disabled={anyPending || c.status === 'Paused'}
-                  className={c.status === 'Paused' ? 'is-selected' : ''}
+                  className={`cf-btn-pause ${c.status === 'Paused' ? 'is-selected' : ''}`}
                   onClick={() => onCycleCounter(c.id, 'Paused')}
                 >
                   <Pause size={11} /> Pause
                 </button>
                 <button
                   disabled={anyPending || c.status === 'Unavailable'}
-                  className={c.status === 'Unavailable' ? 'is-selected' : ''}
+                  className={`cf-btn-close ${c.status === 'Unavailable' ? 'is-selected' : ''}`}
                   onClick={() => onCycleCounter(c.id, 'Unavailable')}
                 >
                   <XCircle size={11} /> Off
@@ -246,7 +324,9 @@ export function StaffView({
               return (
                 <div
                   key={token.id}
-                  className={`cf-active-patient-card ${highlighted ? 'cf-row-updated' : ''}`}
+                  className={`cf-active-patient-card ${
+                    token.status === 'Called' ? 'cf-active-called' : 'cf-active-inservice'
+                  } ${highlighted ? 'cf-row-updated' : ''}`}
                 >
                   <div className="cf-active-patient-meta">
                     <div className="cf-active-id-row">
@@ -363,9 +443,21 @@ export function StaffView({
             <span className="cf-kicker">WAITING &amp; RECALL QUEUE · FIFO BY PRIORITY</span>
             <h3>Queued tokens ({queueTokens.length})</h3>
           </div>
-          <span className="cf-privacy-micro">
-            <ShieldCheck size={14} /> Single-active-queue enforced
-          </span>
+          <div className="cf-queue-tools">
+            <label className="cf-search-box">
+              <Search size={14} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Search queued tokens"
+                placeholder="Search token, doctor, group..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </label>
+            <span className="cf-privacy-micro">
+              <ShieldCheck size={14} /> Single-active-queue enforced
+            </span>
+          </div>
         </div>
 
         {queueTokens.length === 0 ? (
@@ -402,9 +494,21 @@ export function StaffView({
                   const targetTransfer = reassignTargets[token.id] ?? activeDeptDocs[0]?.id ?? ''
 
                   return (
-                    <tr key={token.id} className={highlighted ? 'cf-row-updated' : ''}>
+                    <tr
+                      key={token.id}
+                      className={`${highlighted ? 'cf-row-updated' : ''} ${
+                        idx === 0 && (token.status === 'Waiting' || token.status === 'Registered')
+                          ? 'cf-row-next'
+                          : ''
+                      }`}
+                    >
                       <td data-label="Line">
-                        <b>#{idx + 1}</b>
+                        <span className="cf-line-num">#{idx + 1}</span>
+                        {idx === 0 && (token.status === 'Waiting' || token.status === 'Registered') && (
+                          <span className="cf-next-badge">
+                            <Sparkles size={10} aria-hidden="true" /> NEXT
+                          </span>
+                        )}
                       </td>
                       <td data-label="Token">
                         <div className="cf-token-cell">
@@ -459,7 +563,7 @@ export function StaffView({
                           {(token.status === 'Waiting' || token.status === 'Registered') && (
                             <>
                               <button
-                                className="cf-btn cf-btn-primary cf-btn-xs"
+                                className="cf-btn cf-act-call cf-btn-xs"
                                 disabled={anyPending || prefUnavailable}
                                 title={prefUnavailable ? 'Preferred doctor is Unavailable' : undefined}
                                 onClick={() => onTransition(token.id, 'Called', undefined, activeCallDoctorId)}
@@ -468,7 +572,7 @@ export function StaffView({
                                 Call
                               </button>
                               <button
-                                className="cf-btn cf-btn-outline cf-btn-xs"
+                                className="cf-btn cf-act-skip cf-btn-xs"
                                 disabled={anyPending}
                                 onClick={() => onTransition(token.id, 'Skipped')}
                               >
@@ -504,7 +608,7 @@ export function StaffView({
                           {token.status === 'Skipped' && (
                             <>
                               <button
-                                className="cf-btn cf-btn-primary cf-btn-xs"
+                                className="cf-btn cf-act-recall cf-btn-xs"
                                 disabled={anyPending}
                                 onClick={() => onTransition(token.id, 'Waiting')}
                               >
@@ -512,7 +616,7 @@ export function StaffView({
                                 Recall (Grace)
                               </button>
                               <button
-                                className="cf-btn cf-btn-outline cf-btn-xs"
+                                className="cf-btn cf-act-danger cf-btn-xs"
                                 disabled={anyPending}
                                 onClick={() => onTransition(token.id, 'No-Show')}
                               >

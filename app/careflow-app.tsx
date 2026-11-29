@@ -9,12 +9,14 @@ import {
   ListChecks,
   LogIn,
   LogOut,
+  Menu,
   Monitor,
   Palette,
   RefreshCw,
   SlidersHorizontal,
   Ticket,
   UserRoundPlus,
+  X,
 } from 'lucide-react'
 import {
   SERVICES,
@@ -111,6 +113,9 @@ export default function CareFlowApp() {
   const [splitMode, setSplitMode] = useState(false)
   const [secondaryTab, setSecondaryTab] = useState<ViewId>('hall')
   const [demoOpen, setDemoOpen] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const mobileMenuBtnRef = useRef<HTMLButtonElement | null>(null)
+  const mobileCloseBtnRef = useRef<HTMLButtonElement | null>(null)
 
   // Support ?view=admin / ?view=patient&token=... and restore saved UI theme
   useEffect(() => {
@@ -617,11 +622,11 @@ export default function CareFlowApp() {
       tokens: prev.tokens.map((t) =>
         t.id === tokenId
           ? {
-              ...t,
-              preferredDoctorId: accept ? t.reassignmentRequestedTo ?? t.preferredDoctorId : t.preferredDoctorId,
-              reassignmentRequestedTo: null,
-              updated: Date.now(),
-            }
+            ...t,
+            preferredDoctorId: accept ? t.reassignmentRequestedTo ?? t.preferredDoctorId : t.preferredDoctorId,
+            reassignmentRequestedTo: null,
+            updated: Date.now(),
+          }
           : t,
       ),
     }))
@@ -1056,6 +1061,7 @@ export default function CareFlowApp() {
           }}
           lockedPatientMode={Boolean(lockedPatientTokenId)}
           onExitPatientView={handleExitPatientView}
+          isOffline={!demoMode && supabaseReady && (!connected || Boolean(syncError))}
         />
       )
     }
@@ -1130,252 +1136,314 @@ export default function CareFlowApp() {
   const isSimplifiedLayout = !splitMode && (activeTab === 'hall' || isPatientInterface)
   const activeTabMeta = TABS.find((t) => t.id === activeTab) ?? TABS[0]
 
+  useEffect(() => {
+    if (!mobileNavOpen) return
+    const t = window.setTimeout(() => mobileCloseBtnRef.current?.focus(), 0)
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setMobileNavOpen(false)
+        mobileMenuBtnRef.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.clearTimeout(t)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [mobileNavOpen])
+
+  const closeMobileNav = () => {
+    setMobileNavOpen(false)
+    mobileMenuBtnRef.current?.focus()
+  }
+
   return (
     <div className={`cf-app ${isSimplifiedLayout ? 'cf-app-focused' : ''}`}>
-      {!isSimplifiedLayout && (
-        <aside className="cf-sidebar" aria-label="Primary navigation">
-          <a
-            href={`#${visibleTabs[0]?.id ?? 'desk'}`}
-            className="cf-brand"
-            onClick={(e) => {
-              e.preventDefault()
-              setActiveTab(visibleTabs[0]?.id ?? 'desk')
-            }}
-          >
-            <span className="cf-brand-mark cf-cross-mark" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            </span>
-            <div>
-              <b>CareFlow</b>
-            </div>
-          </a>
-
-          <nav className="cf-nav">
-            {visibleTabs.map(({ id, label, shortLabel, icon: Icon }) => (
-              <button
-                key={id}
-                className={`cf-nav-item ${activeTab === id ? 'active' : ''}`}
-                onClick={() => setActiveTab(id)}
-              >
-                <Icon size={17} aria-hidden="true" />
-                <span className="cf-nav-label-full">{label}</span>
-                <span className="cf-nav-label-short">{shortLabel}</span>
-              </button>
-            ))}
-          </nav>
-
-          <div className="cf-sidebar-foot">
-            <div className="cf-facility-badge">
-              <span>{staffSession ? staffSession.role.replace('_', ' ').toUpperCase() : 'FACILITY'}</span>
-              <b>Northstar Medical Center</b>
-            </div>
-          </div>
-        </aside>
+      {!isSimplifiedLayout && mobileNavOpen && (
+        <div
+          className="cf-mobile-backdrop"
+          aria-hidden="true"
+          onClick={closeMobileNav}
+        />
       )}
 
-      <div className="cf-workspace">
-        <header className="cf-topbar">
-          <div className="cf-topbar-left">
-            {isSimplifiedLayout && !lockedPatientTokenId && (
-              <div className="cf-mini-switcher" role="navigation" aria-label="Quick view switcher">
-                <button
-                  className="cf-btn cf-btn-outline cf-btn-sm"
-                  onClick={() => setActiveTab('patient')}
-                >
-                  Patient
-                </button>
-                <button
-                  className={`cf-btn cf-btn-sm ${activeTab === 'hall' ? 'cf-btn-primary' : 'cf-btn-outline'}`}
-                  onClick={() => setActiveTab('hall')}
-                >
-                  TV Board
-                </button>
-                {staffSession && (
-                  <button
-                    className="cf-btn cf-btn-outline cf-btn-sm"
-                    onClick={() => setActiveTab(visibleTabs[0]?.id ?? 'desk')}
-                  >
-                    Back to Workspace
-                  </button>
-                )}
-              </div>
-            )}
-            <div>
-              <h1 className="cf-page-title">{activeTabMeta.title}</h1>
-              <span className="cf-topbar-sub">Northstar Medical Center</span>
-            </div>
-          </div>
-
-          <div className="cf-topbar-right">
-            <ConnectionPill demoMode={demoMode} connected={connected} syncError={syncError} />
-
-            <label className="cf-theme-picker" title="Select visual theme">
-              <Palette size={14} aria-hidden="true" />
-              <select
-                aria-label="Select theme"
-                className="cf-compact-select"
-                value={theme}
-                onChange={(e) => selectTheme(e.target.value as ThemeId)}
+      {!isSimplifiedLayout && (
+          <aside
+            id="cf-primary-sidebar"
+            className={`cf-sidebar ${mobileNavOpen ? 'is-mobile-open' : ''}`}
+            aria-label="Primary navigation"
+          >
+            <div className="cf-sidebar-head">
+              <a
+                href={`#${visibleTabs[0]?.id ?? 'desk'}`}
+                className="cf-brand"
+                onClick={(e) => {
+                  e.preventDefault()
+                  setActiveTab(visibleTabs[0]?.id ?? 'desk')
+                  setMobileNavOpen(false)
+                }}
               >
-                {THEMES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {supabaseReady && !demoMode && (
-              staffSession ? (
-                <div className="cf-role-chip">
-                  <span className="cf-avatar" aria-hidden="true">
-                    {staffSession.displayName.slice(0, 2).toUpperCase()}
-                  </span>
-                  <span>
-                    <b>{staffSession.displayName}</b> · {staffSession.role}
-                  </span>
-                  <button className="cf-icon-btn" onClick={signOutStaff} title="Sign out" aria-label="Sign out">
-                    <LogOut size={15} />
-                  </button>
+                <span className="cf-brand-mark cf-cross-mark" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                </span>
+                <div>
+                  <b>CareFlow</b>
                 </div>
-              ) : (
-                <a className="cf-btn cf-btn-outline cf-btn-sm" href="/login">
-                  <LogIn size={14} /> Staff Sign-In
-                </a>
-              )
-            )}
-
-            {(demoMode || staffSession?.role === 'administrator') && (
+              </a>
               <button
-                className={`cf-btn cf-btn-sm ${demoOpen ? 'cf-btn-primary' : 'cf-btn-outline'}`}
-                onClick={() => setDemoOpen(!demoOpen)}
-                aria-expanded={demoOpen}
+                ref={mobileCloseBtnRef}
+                type="button"
+                className="cf-mobile-close-btn"
+                aria-label="Close navigation menu"
+                onClick={closeMobileNav}
               >
-                <SlidersHorizontal size={14} /> Demo controls
-              </button>
-            )}
-          </div>
-        </header>
-
-        <main className={`cf-main ${splitMode ? 'cf-main-split' : ''}`}>
-          {!isSimplifiedLayout && (demoMode || staffSession?.role === 'administrator') && (
-            <TopCommandStrip
-              tokens={state.tokens}
-              counters={state.counters}
-              onOpenDepartment={(svc) => {
-                setStaffFilter(svc)
-                setActiveTab('staff')
-              }}
-              onRegisterClick={() => setActiveTab('desk')}
-              onOpenTv={() => setActiveTab('hall')}
-              onToggleSplit={() => setSplitMode(!splitMode)}
-              splitMode={splitMode}
-              onRefresh={async () => {
-                if (!demoMode && supabaseReady) {
-                  setPendingKey('sync-refresh')
-                  await refreshSupabase()
-                  setPendingKey(null)
-                  setFeedback({ kind: 'success', text: 'Synced with live Supabase queue.' })
-                } else {
-                  setFeedback({ kind: 'success', text: 'Demo Mode state is up to date.' })
-                }
-              }}
-              refreshing={pendingKey === 'sync-refresh'}
-            />
-          )}
-
-          <DemoControlsDrawer
-            open={demoOpen}
-            onClose={() => setDemoOpen(false)}
-            activeSeed={state.activeSeed}
-            splitMode={splitMode}
-            onToggleSplit={() => setSplitMode(!splitMode)}
-            onLoadSeed={handleLoadSeed}
-            onQuickSplit={(p, s) => {
-              setActiveTab(p)
-              setSecondaryTab(s)
-              setSplitMode(true)
-            }}
-            demoMode={demoMode}
-            supabaseReady={supabaseReady}
-            onToggleDemoMode={() => {
-              setDemoMode(!demoMode)
-              setFeedback({
-                kind: 'success',
-                text: !demoMode ? 'Switched to offline Demo Mode (localStorage).' : 'Switched to Live Supabase.',
-              })
-            }}
-            pending={pendingKey !== null}
-          />
-
-          {syncError && !demoMode && (
-            <div className="cf-alert-banner cf-alert-critical" role="alert">
-              <AlertTriangle size={16} />
-              <div>
-                <b>Connection error:</b> <span>{syncError}</span>
-              </div>
-              <button className="cf-btn cf-btn-outline cf-btn-sm" onClick={() => refreshSupabase()}>
-                <RefreshCw size={13} /> Retry
+                <X size={20} aria-hidden="true" />
               </button>
             </div>
-          )}
 
-          {feedback && (
-            <div
-              role={feedback.kind === 'error' ? 'alert' : 'status'}
-              className={`cf-feedback ${feedback.kind === 'error' ? 'is-error' : 'is-success'}`}
-            >
-              {feedback.kind === 'error' ? <AlertTriangle size={16} /> : <Check size={16} />}
-              <span>{feedback.text}</span>
-              <div className="cf-feedback-actions">
-                {feedback.retry && (
-                  <button className="cf-btn cf-btn-outline cf-btn-xs" onClick={feedback.retry}>
-                    <RefreshCw size={12} /> Retry
+            <nav className="cf-nav">
+              {visibleTabs.map(({ id, label, shortLabel, icon: Icon }) => (
+                <button
+                  key={id}
+                  className={`cf-nav-item ${activeTab === id ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveTab(id)
+                    setMobileNavOpen(false)
+                  }}
+                >
+                  <Icon size={17} aria-hidden="true" />
+                  <span className="cf-nav-label-full">{label}</span>
+                  <span className="cf-nav-label-short">{shortLabel}</span>
+                </button>
+              ))}
+            </nav>
+
+            <div className="cf-sidebar-foot">
+              <div className="cf-facility-badge">
+                <span>{staffSession ? staffSession.role.replace('_', ' ').toUpperCase() : 'FACILITY'}</span>
+                <b>Northstar Medical Center</b>
+              </div>
+            </div>
+          </aside>
+      )}
+
+          <div className="cf-workspace">
+            <header className="cf-topbar">
+              <div className="cf-topbar-left">
+                {!isSimplifiedLayout && (
+                  <button
+                    ref={mobileMenuBtnRef}
+                    type="button"
+                    className="cf-mobile-menu-btn"
+                    aria-label="Open navigation menu"
+                    aria-expanded={mobileNavOpen}
+                    aria-controls="cf-primary-sidebar"
+                    onClick={() => setMobileNavOpen(true)}
+                  >
+                    <Menu size={20} aria-hidden="true" />
                   </button>
                 )}
-                <button className="cf-icon-btn" onClick={() => setFeedback(null)} aria-label="Dismiss notification">
-                  ×
-                </button>
-              </div>
-            </div>
-          )}
-
-          {splitMode ? (
-            <div className="cf-split-grid">
-              <div className="cf-split-pane">
-                <div className="cf-split-pane-head">
-                  <b>Primary: {activeTabMeta.label}</b>
+                {isSimplifiedLayout && !lockedPatientTokenId && (
+                  <div className="cf-mini-switcher" role="navigation" aria-label="Quick view switcher">
+                    <button
+                      className="cf-btn cf-btn-outline cf-btn-sm"
+                      onClick={() => setActiveTab('patient')}
+                    >
+                      Patient
+                    </button>
+                    <button
+                      className={`cf-btn cf-btn-sm ${activeTab === 'hall' ? 'cf-btn-primary' : 'cf-btn-outline'}`}
+                      onClick={() => setActiveTab('hall')}
+                    >
+                      TV Board
+                    </button>
+                    {staffSession && (
+                      <button
+                        className="cf-btn cf-btn-outline cf-btn-sm"
+                        onClick={() => setActiveTab(visibleTabs[0]?.id ?? 'desk')}
+                      >
+                        Back to Workspace
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div>
+                  <h1 className="cf-page-title">{activeTabMeta.title}</h1>
+                  <span className="cf-topbar-sub">Northstar Medical Center</span>
                 </div>
-                {renderView(activeTab)}
               </div>
-              <div className="cf-split-pane">
-                <div className="cf-split-pane-head">
-                  <b>Secondary View</b>
+
+              <div className="cf-topbar-right">
+                <ConnectionPill demoMode={demoMode} connected={connected} syncError={syncError} />
+
+                <label className="cf-theme-picker" title="Select visual theme">
+                  <Palette size={14} aria-hidden="true" />
                   <select
-                    aria-label="Select secondary view"
+                    aria-label="Select theme"
                     className="cf-compact-select"
-                    value={secondaryTab}
-                    onChange={(e) => setSecondaryTab(e.target.value as ViewId)}
+                    value={theme}
+                    onChange={(e) => selectTheme(e.target.value as ThemeId)}
                   >
-                    {TABS.map((t) => (
+                    {THEMES.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.label}
                       </option>
                     ))}
                   </select>
-                </div>
-                {renderView(secondaryTab)}
+                </label>
+
+                {supabaseReady && !demoMode && (
+                  staffSession ? (
+                    <div className="cf-role-chip">
+                      <span className="cf-avatar" aria-hidden="true">
+                        {staffSession.displayName.slice(0, 2).toUpperCase()}
+                      </span>
+                      <span>
+                        <b>{staffSession.displayName}</b> · {staffSession.role}
+                      </span>
+                      <button className="cf-icon-btn" onClick={signOutStaff} title="Sign out" aria-label="Sign out">
+                        <LogOut size={15} />
+                      </button>
+                    </div>
+                  ) : (
+                    <a className="cf-btn cf-btn-outline cf-btn-sm" href="/login">
+                      <LogIn size={14} /> Staff Sign-In
+                    </a>
+                  )
+                )}
+
+                {(demoMode || staffSession?.role === 'administrator') && (
+                  <button
+                    className={`cf-btn cf-btn-sm ${demoOpen ? 'cf-btn-primary' : 'cf-btn-outline'}`}
+                    onClick={() => setDemoOpen(!demoOpen)}
+                    aria-expanded={demoOpen}
+                  >
+                    <SlidersHorizontal size={14} /> Demo controls
+                  </button>
+                )}
               </div>
-            </div>
-          ) : (
-            <div key={activeTab} className="cf-view-enter">
-              {renderView(activeTab)}
-            </div>
-          )}
-        </main>
-      </div>
-    </div>
-  )
-}
+            </header>
+
+            <main className={`cf-main ${splitMode ? 'cf-main-split' : ''}`}>
+              {!isSimplifiedLayout && (demoMode || staffSession?.role === 'administrator') && (
+                <TopCommandStrip
+                  tokens={state.tokens}
+                  counters={state.counters}
+                  onOpenDepartment={(svc) => {
+                    setStaffFilter(svc)
+                    setActiveTab('staff')
+                  }}
+                  onRegisterClick={() => setActiveTab('desk')}
+                  onOpenTv={() => setActiveTab('hall')}
+                  onToggleSplit={() => setSplitMode(!splitMode)}
+                  splitMode={splitMode}
+                  onRefresh={async () => {
+                    if (!demoMode && supabaseReady) {
+                      setPendingKey('sync-refresh')
+                      await refreshSupabase()
+                      setPendingKey(null)
+                      setFeedback({ kind: 'success', text: 'Synced with live Supabase queue.' })
+                    } else {
+                      setFeedback({ kind: 'success', text: 'Demo Mode state is up to date.' })
+                    }
+                  }}
+                  refreshing={pendingKey === 'sync-refresh'}
+                />
+              )}
+
+              <DemoControlsDrawer
+                open={demoOpen}
+                onClose={() => setDemoOpen(false)}
+                activeSeed={state.activeSeed}
+                splitMode={splitMode}
+                onToggleSplit={() => setSplitMode(!splitMode)}
+                onLoadSeed={handleLoadSeed}
+                onQuickSplit={(p, s) => {
+                  setActiveTab(p)
+                  setSecondaryTab(s)
+                  setSplitMode(true)
+                }}
+                demoMode={demoMode}
+                supabaseReady={supabaseReady}
+                onToggleDemoMode={() => {
+                  setDemoMode(!demoMode)
+                  setFeedback({
+                    kind: 'success',
+                    text: !demoMode ? 'Switched to offline Demo Mode (localStorage).' : 'Switched to Live Supabase.',
+                  })
+                }}
+                pending={pendingKey !== null}
+              />
+
+              {syncError && !demoMode && (
+                <div className="cf-alert-banner cf-alert-critical" role="alert">
+                  <AlertTriangle size={16} />
+                  <div>
+                    <b>Connection error:</b> <span>{syncError}</span>
+                  </div>
+                  <button className="cf-btn cf-btn-outline cf-btn-sm" onClick={() => refreshSupabase()}>
+                    <RefreshCw size={13} /> Retry
+                  </button>
+                </div>
+              )}
+
+              {feedback && (
+                <div
+                  role={feedback.kind === 'error' ? 'alert' : 'status'}
+                  className={`cf-feedback ${feedback.kind === 'error' ? 'is-error' : 'is-success'}`}
+                >
+                  {feedback.kind === 'error' ? <AlertTriangle size={16} /> : <Check size={16} />}
+                  <span>{feedback.text}</span>
+                  <div className="cf-feedback-actions">
+                    {feedback.retry && (
+                      <button className="cf-btn cf-btn-outline cf-btn-xs" onClick={feedback.retry}>
+                        <RefreshCw size={12} /> Retry
+                      </button>
+                    )}
+                    <button className="cf-icon-btn" onClick={() => setFeedback(null)} aria-label="Dismiss notification">
+                      ×
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {splitMode ? (
+                <div className="cf-split-grid">
+                  <div className="cf-split-pane">
+                    <div className="cf-split-pane-head">
+                      <b>Primary: {activeTabMeta.label}</b>
+                    </div>
+                    {renderView(activeTab)}
+                  </div>
+                  <div className="cf-split-pane">
+                    <div className="cf-split-pane-head">
+                      <b>Secondary View</b>
+                      <select
+                        aria-label="Select secondary view"
+                        className="cf-compact-select"
+                        value={secondaryTab}
+                        onChange={(e) => setSecondaryTab(e.target.value as ViewId)}
+                      >
+                        {TABS.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {renderView(secondaryTab)}
+                  </div>
+                </div>
+              ) : (
+                <div key={activeTab} className="cf-view-enter">
+                  {renderView(activeTab)}
+                </div>
+              )}
+            </main>
+          </div>
+        </div>
+      )
+      }

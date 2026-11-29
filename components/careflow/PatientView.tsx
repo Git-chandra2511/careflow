@@ -1,5 +1,6 @@
 'use client'
 
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -9,14 +10,25 @@ import {
   HeartHandshake,
   Loader2,
   MapPin,
+  Radio,
   Search,
   ShieldCheck,
   Stethoscope,
 } from 'lucide-react'
+import {
+  buildBeaconDisplayModel,
+  getBeaconEventKey,
+  getBeaconPhase,
+  triggerBeaconVibration,
+} from '@/lib/beacon-helpers'
 import { formatTimeLabel, isConsultationService, timeAgoLabel } from '@/lib/careflow-engine'
 import type { Doctor, Token, WaitEstimate } from '@/lib/careflow-types'
+import { BeaconOverlay } from './BeaconOverlay'
 import { PatientJourney } from './PatientJourney'
 import { StatusBadge } from './StatusBadge'
+
+const PREF_AUTO_BEACON_KEY = 'careflow_pref_beacon_auto'
+const PREF_VIBRATE_KEY = 'careflow_pref_beacon_vibrate'
 
 export function PatientView({
   tokens,
@@ -39,6 +51,7 @@ export function PatientView({
   onLoadLookedUpToken,
   lockedPatientMode = false,
   onExitPatientView,
+  isOffline = false,
 }: {
   tokens: Token[]
   doctors: Doctor[]
@@ -60,7 +73,122 @@ export function PatientView({
   onLoadLookedUpToken: (token: Token) => void
   lockedPatientMode?: boolean
   onExitPatientView?: () => void
+  isOffline?: boolean
 }) {
+  const [beaconOpen, setBeaconOpen] = useState(false)
+  const [autoBeacon, setAutoBeacon] = useState(true)
+  const [vibrationAlerts, setVibrationAlerts] = useState(true)
+  const [borderHighlighted, setBorderHighlighted] = useState(false)
+  const [liveAnnouncement, setLiveAnnouncement] = useState('')
+
+  const lastTokenIdRef = useRef<string | null>(currentToken?.id ?? null)
+  const lastAlertedKeyRef = useRef<string | null>(null)
+  const dismissedKeyRef = useRef<string | null>(null)
+  const highlightTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    try {
+      const savedAuto = window.localStorage.getItem(PREF_AUTO_BEACON_KEY)
+      if (savedAuto !== null) setAutoBeacon(savedAuto === 'true')
+      const savedVib = window.localStorage.getItem(PREF_VIBRATE_KEY)
+      if (savedVib !== null) setVibrationAlerts(savedVib === 'true')
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [])
+
+  const updateAutoBeacon = (next: boolean) => {
+    setAutoBeacon(next)
+    try {
+      window.localStorage.setItem(PREF_AUTO_BEACON_KEY, String(next))
+    } catch {
+      // Ignore
+    }
+  }
+
+  const updateVibrationAlerts = (next: boolean) => {
+    setVibrationAlerts(next)
+    try {
+      window.localStorage.setItem(PREF_VIBRATE_KEY, String(next))
+    } catch {
+      // Ignore
+    }
+  }
+
+  const beaconPhase = getBeaconPhase(currentToken, currentWait)
+  const beaconEventKey = getBeaconEventKey(currentToken, beaconPhase)
+  const beaconModel = useMemo(
+    () => buildBeaconDisplayModel(currentToken, currentWait, doctors),
+    [currentToken, currentWait, doctors],
+  )
+
+  // Clear per-visit Beacon state on logout, expiry, or switching visits
+  useEffect(() => {
+    const nextId = currentToken?.id ?? null
+    if (lastTokenIdRef.current !== nextId) {
+      lastTokenIdRef.current = nextId
+      lastAlertedKeyRef.current = null
+      dismissedKeyRef.current = null
+      setBeaconOpen(false)
+      setBorderHighlighted(false)
+      setLiveAnnouncement('')
+    }
+  }, [currentToken?.id])
+
+  // Trigger auto-activation, vibration, border highlight, and live-region announcement once per event
+  useEffect(() => {
+    if (!beaconEventKey || !beaconModel) {
+      lastAlertedKeyRef.current = null
+      return
+    }
+    if (lastAlertedKeyRef.current === beaconEventKey) return
+
+    lastAlertedKeyRef.current = beaconEventKey
+
+    if (autoBeacon && dismissedKeyRef.current !== beaconEventKey) {
+      setBeaconOpen(true)
+    }
+
+    if (vibrationAlerts) {
+      triggerBeaconVibration()
+    }
+
+    setBorderHighlighted(true)
+    if (highlightTimerRef.current) {
+      window.clearTimeout(highlightTimerRef.current)
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setBorderHighlighted(false)
+    }, 1800)
+
+    setLiveAnnouncement(
+      `${beaconModel.heading}. Token ${beaconModel.tokenNumber}, ${beaconModel.department}, ${beaconModel.counterLabel}.`,
+    )
+  }, [beaconEventKey, beaconModel, autoBeacon, vibrationAlerts])
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) {
+        window.clearTimeout(highlightTimerRef.current)
+      }
+    }
+  }, [])
+
+  const handleCloseBeacon = useCallback(() => {
+    setBeaconOpen(false)
+    if (beaconEventKey) {
+      dismissedKeyRef.current = beaconEventKey
+    }
+  }, [beaconEventKey])
+
+  const handleToggleBeacon = () => {
+    if (beaconOpen) {
+      handleCloseBeacon()
+    } else if (currentToken) {
+      setBeaconOpen(true)
+    }
+  }
   const canSafeRoam =
     currentWait !== null && (currentWait.minMins > 20 || currentWait.pointMins > 20)
   const isTurnApproaching = Boolean(
@@ -111,6 +239,18 @@ export function PatientView({
 
   return (
     <div className={`cf-patient-shell ${quietStateClass}`}>
+      <div className="cf-sr-only" aria-live="polite" role="status">
+        {liveAnnouncement}
+      </div>
+
+      <BeaconOverlay
+        open={beaconOpen}
+        model={beaconModel}
+        borderHighlighted={borderHighlighted}
+        isOffline={isOffline}
+        onClose={handleCloseBeacon}
+      />
+
       <div className="cf-patient-main">
         {isTurnApproaching && (
           <div
@@ -175,6 +315,16 @@ export function PatientView({
             <div className="cf-patient-controls">
               <button
                 type="button"
+                className={`cf-btn cf-btn-sm cf-beacon-toggle-btn ${beaconOpen ? 'cf-btn-primary' : 'cf-btn-outline'}`}
+                onClick={handleToggleBeacon}
+                aria-pressed={beaconOpen}
+                aria-label="Toggle High-Contrast Beacon Mode"
+                disabled={!currentToken}
+              >
+                <Radio size={14} aria-hidden="true" /> Beacon Mode
+              </button>
+              <button
+                type="button"
                 className={`cf-btn cf-btn-sm ${quietZone ? 'cf-btn-primary' : 'cf-btn-outline'}`}
                 onClick={onToggleQuietZone}
                 aria-pressed={quietZone}
@@ -237,6 +387,25 @@ export function PatientView({
           </div>
 
           <p className="cf-status-message">{statusMessage}</p>
+
+          <div className="cf-beacon-prefs" role="group" aria-label="Beacon Mode preferences">
+            <label className="cf-beacon-pref-item">
+              <input
+                type="checkbox"
+                checked={autoBeacon}
+                onChange={(e) => updateAutoBeacon(e.target.checked)}
+              />
+              <span>Automatically show when my turn approaches</span>
+            </label>
+            <label className="cf-beacon-pref-item">
+              <input
+                type="checkbox"
+                checked={vibrationAlerts}
+                onChange={(e) => updateVibrationAlerts(e.target.checked)}
+              />
+              <span>Vibration alerts</span>
+            </label>
+          </div>
 
           {quietZone && (
             <div className={`cf-quiet-banner ${quietStateClass}`} role="status">

@@ -117,10 +117,166 @@ export function sortActiveQueueDisplay(tokens: Token[], serviceFilter: 'All serv
   return active
 }
 
+interface EligibleSlot {
+  id: string
+  doctorId: string | null
+  freeAt: number
+  overrun: boolean
+}
+
+const OVERRUN_REMAINING_FACTOR = 0.5
+const MIN_OVERRUN_BUFFER_MINS = 5
+
+function computeCounterInitialFreeAt(
+  counter: Counter,
+  allTokens: Token[],
+  avgDuration: number,
+  now: number,
+): { freeAt: number; overrun: boolean } {
+  if (!counter.currentTokenId) return { freeAt: 0, overrun: false }
+  const activeTok = allTokens.find((t) => t.id === counter.currentTokenId)
+  if (activeTok?.status === 'In Service' && activeTok.serviceStartedAt) {
+    const elapsed = Math.max(0, (now - activeTok.serviceStartedAt) / 60000)
+    if (elapsed >= avgDuration) {
+      // Documented overrun assumption: ongoing service exceeding avgDuration is assumed
+      // to need max(5, 0.5 * avgDuration) additional minutes with widened uncertainty.
+      return {
+        freeAt: Math.max(MIN_OVERRUN_BUFFER_MINS, Math.round(avgDuration * OVERRUN_REMAINING_FACTOR)),
+        overrun: true,
+      }
+    }
+    return { freeAt: Math.max(2, avgDuration - elapsed), overrun: false }
+  }
+  return { freeAt: avgDuration, overrun: false }
+}
+
+function buildEligibleSlots(
+  service: ServicePoint,
+  activeServiceCounters: Counter[],
+  doctors: Doctor[],
+  allTokens: Token[],
+  avgDuration: number,
+  now: number,
+): EligibleSlot[] {
+  if (isConsultationService(service) && doctors.length > 0) {
+    const activeDoctors = doctors.filter((d) => d.department === service && d.availability === 'Active')
+    const slots: EligibleSlot[] = []
+    const usedCounterIds = new Set<string>()
+
+    for (const doc of activeDoctors) {
+      let counter: Counter | undefined
+      if (doc.assignedCounterId) {
+        counter = activeServiceCounters.find((c) => c.id === doc.assignedCounterId)
+      } else {
+        counter = activeServiceCounters.find((c) => !usedCounterIds.has(c.id))
+      }
+      if (!counter) continue
+      usedCounterIds.add(counter.id)
+      const init = computeCounterInitialFreeAt(counter, allTokens, avgDuration, now)
+      slots.push({ id: counter.id, doctorId: doc.id, freeAt: init.freeAt, overrun: init.overrun })
+    }
+    return slots
+  }
+
+  return activeServiceCounters.map((c) => {
+    const init = computeCounterInitialFreeAt(c, allTokens, avgDuration, now)
+    return { id: c.id, doctorId: null, freeAt: init.freeAt, overrun: init.overrun }
+  })
+}
+
+/**
+ * Simulates whole queue entries in their existing sortServiceQueue order,
+ * assigning each waiting entry to the earliest available eligible doctor/counter slot.
+ */
+function simulateWholeQueueWait(
+  queue: Token[],
+  targetTokenId: string | null,
+  preferredDoctorId: string | null,
+  slots: EligibleSlot[],
+  avgDuration: number,
+): { rawWaitMins: number; effectiveAhead: number; hasOverrun: boolean } {
+  const simSlots = slots.map((s) => ({ ...s }))
+  let effectiveAhead = 0
+
+  for (const entry of queue) {
+    if (targetTokenId && entry.id === targetTokenId) break
+
+    const candidateSlots = entry.preferredDoctorId
+      ? simSlots.filter((s) => s.doctorId === entry.preferredDoctorId)
+      : simSlots
+
+    if (candidateSlots.length === 0) continue
+
+    let best = candidateSlots[0]
+    for (let i = 1; i < candidateSlots.length; i++) {
+      if (candidateSlots[i].freeAt < best.freeAt) best = candidateSlots[i]
+    }
+    best.freeAt += avgDuration
+
+    const countsForTarget =
+      !preferredDoctorId ||
+      entry.preferredDoctorId === preferredDoctorId ||
+      (!entry.preferredDoctorId && best.doctorId === preferredDoctorId)
+    if (countsForTarget) effectiveAhead++
+  }
+
+  const targetCandidates = preferredDoctorId
+    ? simSlots.filter((s) => s.doctorId === preferredDoctorId)
+    : simSlots
+
+  if (targetCandidates.length === 0) {
+    return { rawWaitMins: 0, effectiveAhead, hasOverrun: false }
+  }
+
+  let bestTarget = targetCandidates[0]
+  for (let i = 1; i < targetCandidates.length; i++) {
+    if (targetCandidates[i].freeAt < bestTarget.freeAt) bestTarget = targetCandidates[i]
+  }
+
+  return {
+    rawWaitMins: bestTarget.freeAt,
+    effectiveAhead,
+    hasOverrun: targetCandidates.some((s) => s.overrun),
+  }
+}
+
+/**
+ * Formats a heuristic wait range (not a statistical confidence interval)
+ * and guarantees minMins <= pointMins <= maxMins after rounding.
+ * Widens uncertainty when an ongoing service overrun is active.
+ */
+function formatWaitRange(
+  rawPointMins: number,
+  hasOverrun = false,
+): {
+  minMins: number
+  maxMins: number
+  pointMins: number
+  label: string
+} {
+  const pointMins = Math.max(0, Math.round(rawPointMins))
+  const lowMult = hasOverrun ? 0.7 : 0.8
+  const highMult = hasOverrun ? 1.5 : 1.2
+  const minSpread = hasOverrun ? 10 : 5
+
+  let minMins = Math.max(0, Math.floor((pointMins * lowMult) / 5) * 5)
+  let maxMins = Math.max(minMins + minSpread, Math.ceil((pointMins * highMult) / 5) * 5)
+  minMins = Math.min(minMins, pointMins)
+  maxMins = Math.max(maxMins, pointMins, minMins + minSpread)
+  return {
+    minMins,
+    maxMins,
+    pointMins,
+    label: hasOverrun
+      ? `${minMins}–${maxMins} mins (est. · ongoing overrun)`
+      : `${minMins}–${maxMins} mins (est.)`,
+  }
+}
+
 /**
  * Rolling-Duration Baseline Estimator (Section 8 & FR-05)
- * Estimated Wait = (Patients Ahead * Rolling Avg Service Duration) / Active Eligible Counters
- * Displays ±20% range rounded to nearest 5 minutes, or explicit Insufficient Data notice when < 2 samples.
+ * Wait Time = Time until service starts based on eligible active counters,
+ * remaining ongoing service, and patients ahead.
  */
 export function estimateWaitForToken(
   token: Token,
@@ -128,9 +284,11 @@ export function estimateWaitForToken(
   counters: Counter[],
   now = Date.now(),
   doctors: Doctor[] = [],
+  options?: { durationOverrideMins?: number | null },
 ): WaitEstimate {
   const serviceCounters = counters.filter((c) => c.service === token.service)
-  const activeCounters = serviceCounters.filter((c) => c.status === 'Active').length
+  const activeServiceCounters = serviceCounters.filter((c) => c.status === 'Active')
+  const activeCounters = activeServiceCounters.length
   const completedSamples = serviceCounters.flatMap((c) => c.completedDurations)
 
   const queue = sortServiceQueue(allTokens, token.service)
@@ -182,8 +340,7 @@ export function estimateWaitForToken(
     }
   }
 
-  // Adapt consultation wait estimate when a specific doctor is chosen vs shared queue (no double-counting)
-  let effectiveCounters = activeCounters
+  // Check consultation doctor availability before running whole-queue simulation
   if (isConsultationService(token.service) && doctors.length > 0) {
     const deptDoctors = doctors.filter((d) => d.department === token.service)
     const activeDoctors = deptDoctors.filter((d) => d.availability === 'Active')
@@ -195,7 +352,7 @@ export function estimateWaitForToken(
           minMins: 25,
           maxMins: 45,
           pointMins: 35,
-          label: `Selected doctor ${prefDoc.availability.toLowerCase()}`,
+          label: `Selected doctor ${prefDoc.availability.toLowerCase()} (est.)`,
           insufficientData: completedSamples.length < 2,
           patientsAhead,
           activeCounters: 0,
@@ -203,18 +360,6 @@ export function estimateWaitForToken(
           lastUpdated: token.updated,
         }
       }
-      const docQueue = queue.filter(
-        (t) => t.preferredDoctorId === token.preferredDoctorId || !t.preferredDoctorId,
-      )
-      const docIdx = docQueue.findIndex((t) => t.id === token.id)
-      const aheadList = docIdx >= 0 ? docQueue.slice(0, docIdx) : []
-      const directAhead = aheadList.filter((t) => t.preferredDoctorId === token.preferredDoctorId).length
-      const sharedAhead = aheadList.filter((t) => !t.preferredDoctorId).length
-      const shareDivisor = Math.max(1, activeDoctors.length)
-      patientsAhead = Math.round(directAhead + sharedAhead / shareDivisor)
-      effectiveCounters = 1
-    } else if (activeDoctors.length > 0) {
-      effectiveCounters = Math.min(activeCounters, activeDoctors.length) || activeCounters
     } else if (activeDoctors.length === 0) {
       const avgD = completedSamples.length ? average(completedSamples) : 10
       return {
@@ -231,6 +376,25 @@ export function estimateWaitForToken(
     }
   }
 
+  const baselineDuration = completedSamples.length >= 2 ? average(completedSamples) : 10
+  const override = options?.durationOverrideMins
+  const avgDuration =
+    typeof override === 'number' && Number.isFinite(override) && override > 0 && override <= 180
+      ? override
+      : baselineDuration
+
+  const allSlots = buildEligibleSlots(
+    token.service,
+    activeServiceCounters,
+    doctors,
+    allTokens,
+    avgDuration,
+    now,
+  )
+  const targetSlots = token.preferredDoctorId
+    ? allSlots.filter((s) => s.doctorId === token.preferredDoctorId)
+    : allSlots
+
   if (completedSamples.length < 2) {
     return {
       minMins: 20,
@@ -239,14 +403,13 @@ export function estimateWaitForToken(
       label: 'Insufficient data — wide estimate (20–40 mins)',
       insufficientData: true,
       patientsAhead,
-      activeCounters,
+      activeCounters: targetSlots.length,
       avgDuration: 10,
       lastUpdated: token.updated,
     }
   }
 
-  const avgDuration = average(completedSamples)
-  if (activeCounters === 0) {
+  if (targetSlots.length === 0) {
     const fallback = Math.max(25, Math.round((patientsAhead + 1) * avgDuration))
     return {
       minMins: fallback,
@@ -256,26 +419,28 @@ export function estimateWaitForToken(
       insufficientData: false,
       patientsAhead,
       activeCounters: 0,
-      avgDuration,
+      avgDuration: Math.round(avgDuration * 10) / 10,
       lastUpdated: token.updated,
     }
   }
 
-  const positionFactor = patientsAhead + 1
-  const pointMins = (positionFactor * avgDuration) / Math.max(1, effectiveCounters)
-  const rawMin = pointMins * 0.8
-  const rawMax = pointMins * 1.2
-  const minMins = Math.max(0, Math.round(rawMin / 5) * 5)
-  const maxMins = Math.max(minMins + 5, Math.round(rawMax / 5) * 5)
+  const sim = simulateWholeQueueWait(
+    queue,
+    token.id,
+    token.preferredDoctorId ?? null,
+    allSlots,
+    avgDuration,
+  )
+  const range = formatWaitRange(sim.rawWaitMins, sim.hasOverrun)
 
   return {
-    minMins,
-    maxMins,
-    pointMins: Math.round(pointMins),
-    label: `${minMins}–${maxMins} mins`,
+    minMins: range.minMins,
+    maxMins: range.maxMins,
+    pointMins: range.pointMins,
+    label: range.label,
     insufficientData: false,
-    patientsAhead,
-    activeCounters,
+    patientsAhead: sim.effectiveAhead,
+    activeCounters: targetSlots.length,
     avgDuration: Math.round(avgDuration * 10) / 10,
     lastUpdated: token.updated,
   }
@@ -354,6 +519,9 @@ export function estimateWaitForDoctor(
     }
   }
 
+  const activeSvcCounters = deptCounters.filter((c) => c.status === 'Active')
+  const allSlots = buildEligibleSlots(department, activeSvcCounters, doctors, allTokens, avgDur, Date.now())
+
   if (!doctor) {
     if (isConsultationService(department) && doctors.length > 0 && activeDoctors.length === 0) {
       return {
@@ -362,25 +530,19 @@ export function estimateWaitForDoctor(
         queueCount: queue.filter((t) => !t.preferredDoctorId).length,
       }
     }
-    // "Any available doctor" — shared queue + total active capacity
-    const denom = Math.max(
-      1,
-      activeDoctors.length > 0 ? Math.min(activeCounters, activeDoctors.length) : activeCounters,
-    )
-    const point = ((queue.length + 1) * avgDur) / denom
-    const minM = Math.max(5, Math.round((point * 0.8) / 5) * 5)
-    const maxM = Math.max(minM + 5, Math.round((point * 1.2) / 5) * 5)
-    return { label: `${minM}–${maxM} mins`, insufficientData: false, queueCount: queue.filter((t) => !t.preferredDoctorId).length }
+    const sim = simulateWholeQueueWait(queue, null, null, allSlots, avgDur)
+    const range = formatWaitRange(sim.rawWaitMins, sim.hasOverrun)
+    return { label: range.label, insufficientData: false, queueCount: queue.filter((t) => !t.preferredDoctorId).length }
   }
 
   const direct = queue.filter((t) => t.preferredDoctorId === doctor.id).length
-  const shared = queue.filter((t) => !t.preferredDoctorId).length
-  const shareDiv = Math.max(1, activeDoctors.length)
-  const effectiveAhead = direct + shared / shareDiv
-  const point = (effectiveAhead + 1) * avgDur
-  const minM = Math.max(5, Math.round((point * 0.8) / 5) * 5)
-  const maxM = Math.max(minM + 5, Math.round((point * 1.2) / 5) * 5)
-  return { label: `${minM}–${maxM} mins`, insufficientData: false, queueCount: direct }
+  const docSlots = allSlots.filter((s) => s.doctorId === doctor.id)
+  if (docSlots.length === 0) {
+    return { label: 'No active counters', insufficientData: false, queueCount: direct }
+  }
+  const sim = simulateWholeQueueWait(queue, null, doctor.id, allSlots, avgDur)
+  const range = formatWaitRange(sim.rawWaitMins, sim.hasOverrun)
+  return { label: range.label, insufficientData: false, queueCount: direct }
 }
 
 export function average(nums: number[]): number {
