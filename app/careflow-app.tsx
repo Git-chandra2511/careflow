@@ -596,14 +596,25 @@ export default function CareFlowApp() {
     if (!demoMode && supabaseReady) {
       setPendingKey('register')
       const idempotencyKey = `reg-${service}-${cleanGroup || 'none'}-${Math.floor(Date.now() / 4000)}`
-      const res = await registerVisitAction({
-        service,
-        priority,
-        group: cleanGroup,
-        idempotencyKey,
-        preferredDoctorId: isConsultationService(service) ? preferredDoctorId : null,
-      })
-      setPendingKey(null)
+      let res: Awaited<ReturnType<typeof registerVisitAction>>
+      try {
+        res = await registerVisitAction({
+          service,
+          priority,
+          group: cleanGroup,
+          idempotencyKey,
+          preferredDoctorId: isConsultationService(service) ? preferredDoctorId : null,
+        })
+      } catch (error) {
+        const errorMessage =
+          error instanceof Error && error.message ? error.message : 'Failed to register visit.'
+        registrationLock.current = false
+        setFormError(errorMessage)
+        setFeedback({ kind: 'error', text: errorMessage, retry: handleRegister })
+        return
+      } finally {
+        setPendingKey(null)
+      }
       if (!res.ok) {
         setFormError(res.error ?? 'Failed to register visit.')
         setFeedback({ kind: 'error', text: res.error ?? 'Registration failed.', retry: handleRegister })

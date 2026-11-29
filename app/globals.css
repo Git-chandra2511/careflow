@@ -32,7 +32,6 @@ body {
   color: var(--cf-text);
   font-size: 13px;
   line-height: 1.45;
-  overflow-x: hidden;
 }
 
 button,
@@ -2148,12 +2147,15 @@ select:focus-visible {
     z-index: 120;
     padding: max(16px, env(safe-area-inset-top)) 14px max(20px, env(safe-area-inset-bottom));
     transform: translateX(-105%);
-    transition: transform 200ms ease;
+    visibility: hidden;
+    transition: transform 200ms ease, visibility 0s linear 200ms;
     overflow-y: auto;
     box-shadow: 8px 0 30px rgba(15, 23, 42, 0.28);
   }
   .cf-sidebar.is-mobile-open {
     transform: translateX(0);
+    visibility: visible;
+    transition: transform 200ms ease;
   }
   .cf-sidebar-head {
     padding-bottom: 14px;
@@ -2221,7 +2223,7 @@ select:focus-visible {
   .cf-sim-compare-grid,
   .cf-opt-compare,
   .cf-doc-form {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .cf-metrics-grid,
   .cf-kpi-strip,
@@ -2268,6 +2270,18 @@ select:focus-visible {
     flex-direction: column;
     align-items: stretch;
     overflow-x: visible;
+  }
+  .cf-vchart-bars {
+    min-width: 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .cf-vbar-col {
+    min-width: 0;
+  }
+  .cf-vbar-col label {
+    width: 100%;
+    overflow-wrap: anywhere;
   }
   .cf-token-huge,
   .cf-tv-token {
@@ -2326,7 +2340,7 @@ select:focus-visible {
   .cf-metrics-grid,
   .cf-kpi-strip,
   .cf-flow-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -2648,7 +2662,7 @@ select:focus-visible {
 
 @media (max-width: 1050px) {
   .cf-admin-main-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -3577,7 +3591,7 @@ select:focus-visible {
 
 @media (max-width: 560px) {
   .cf-login-tabs {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -4128,7 +4142,7 @@ button.cf-staff-kpi:hover {
 
 @media (max-width: 380px) {
   .cf-staff-kpi-strip {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -4304,6 +4318,6 @@ button.cf-staff-kpi:hover {
 @media (max-width: 767px) {
   .cf-kiosk-tabs,
   .cf-kiosk-fields {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
