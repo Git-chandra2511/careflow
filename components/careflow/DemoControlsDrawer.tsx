@@ -1,6 +1,6 @@
 'use client'
 
-import { AlertTriangle, Columns2, RotateCcw, SlidersHorizontal, X, XCircle } from 'lucide-react'
+import { AlertTriangle, Columns2, RotateCcw, ScanFace, SlidersHorizontal, X, XCircle } from 'lucide-react'
 import type { SeedName } from '@/lib/careflow-types'
 
 export function DemoControlsDrawer({
@@ -14,6 +14,8 @@ export function DemoControlsDrawer({
   demoMode,
   supabaseReady,
   onToggleDemoMode,
+  faceDemoEnabled,
+  onToggleFaceDemo,
   pending,
 }: {
   open: boolean
@@ -26,6 +28,8 @@ export function DemoControlsDrawer({
   demoMode: boolean
   supabaseReady: boolean
   onToggleDemoMode: () => void
+  faceDemoEnabled: boolean
+  onToggleFaceDemo: () => void
   pending: boolean
 }) {
   if (!open) return null
@@ -70,6 +74,14 @@ export function DemoControlsDrawer({
             {demoMode ? 'Switch to Live Supabase' : 'Switch to Demo Mode'}
           </button>
         )}
+        <button
+          className={`cf-btn cf-btn-sm ${faceDemoEnabled ? 'cf-btn-primary' : 'cf-btn-outline'}`}
+          onClick={onToggleFaceDemo}
+          aria-pressed={faceDemoEnabled}
+        >
+          <ScanFace size={13} />{' '}
+          {faceDemoEnabled ? 'Disable Face-Access Demo' : 'Experimental face-access demo'}
+        </button>
       </div>
     </div>
   )

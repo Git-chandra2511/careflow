@@ -49,6 +49,9 @@ export function StaffView({
   onOfferReassignment,
   pendingKey,
   highlightedTokenIds,
+  visitProfiles = {},
+  faceDemoEnabled = false,
+  onVerifyRelinkProfile,
 }: {
   tokens: Token[]
   counters: Counter[]
@@ -70,6 +73,13 @@ export function StaffView({
   onOfferReassignment: (tokenId: string, targetDoctorId: string) => void
   pendingKey: string | null
   highlightedTokenIds: Set<string>
+  visitProfiles?: Record<string, { patientCode: string; fullName: string; dateOfBirth: string }>
+  faceDemoEnabled?: boolean
+  onVerifyRelinkProfile?: (
+    patientCode: string,
+    dateOfBirth: string,
+    staffVerifiedInPerson: boolean,
+  ) => Promise<boolean>
 }) {
   const [routeTargets, setRouteTargets] = useState<Record<string, 'Discharge' | ServicePoint>>({})
   const [reassignTargets, setReassignTargets] = useState<Record<string, string>>({})
@@ -78,6 +88,9 @@ export function StaffView({
   const [overrideReason, setOverrideReason] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [quickFilter, setQuickFilter] = useState<'all' | 'waiting' | 'skipped' | 'urgent'>('all')
+  const [relinkCode, setRelinkCode] = useState('')
+  const [relinkDob, setRelinkDob] = useState('')
+  const [relinkVerifiedInPerson, setRelinkVerifiedInPerson] = useState(false)
 
   const allVisible = sortActiveQueueDisplay(tokens, staffFilter)
   const visibleTokens = allVisible.filter((t) => {
@@ -338,6 +351,12 @@ export function StaffView({
                       {token.service} {token.counterId ? `· Counter ${token.counterId}` : ''}
                       {docLabel ? ` · ${docLabel}` : ''}
                       {token.group ? ` · Group ${token.group}` : ''}
+                      {visitProfiles[token.id] ? (
+                        <>
+                          {' '}
+                          · <b>{visitProfiles[token.id].fullName}</b> ({visitProfiles[token.id].patientCode})
+                        </>
+                      ) : null}
                     </div>
                   </div>
 
@@ -513,6 +532,11 @@ export function StaffView({
                       <td data-label="Token">
                         <div className="cf-token-cell">
                           <b>{token.id}</b>
+                          {visitProfiles[token.id] && (
+                            <small className="cf-profile-inline">
+                              {visitProfiles[token.id].fullName} · {visitProfiles[token.id].patientCode}
+                            </small>
+                          )}
                           {token.steppingOut && (
                             <span className="cf-stepping-tag">
                               <Clock3 size={11} /> Stepping Out
@@ -641,6 +665,57 @@ export function StaffView({
           </div>
         )}
       </section>
+
+      {faceDemoEnabled && onVerifyRelinkProfile && (
+        <section className="cf-card" aria-label="Staff verify and re-link patient profile for face kiosk">
+          <div className="cf-card-head compact">
+            <div>
+              <span className="cf-kicker">STAFF LOOKUP &amp; IN-PERSON VERIFICATION</span>
+              <h3>Verify &amp; Re-link Profile for Face Kiosk</h3>
+            </div>
+          </div>
+          <div className="cf-override-controls">
+            <input
+              type="text"
+              aria-label="Patient ID lookup aid (e.g. PT-8K4M2Q)"
+              placeholder="Patient ID (e.g. PT-8K4M2Q)"
+              value={relinkCode}
+              onChange={(e) => setRelinkCode(e.target.value)}
+            />
+            <input
+              type="date"
+              aria-label="Date of Birth lookup aid"
+              value={relinkDob}
+              onChange={(e) => setRelinkDob(e.target.value)}
+            />
+            <button
+              type="button"
+              className="cf-btn cf-btn-primary cf-btn-sm"
+              disabled={anyPending || !relinkCode.trim() || !relinkDob || !relinkVerifiedInPerson}
+              onClick={async () => {
+                const ok = await onVerifyRelinkProfile(relinkCode, relinkDob, relinkVerifiedInPerson)
+                if (ok) {
+                  setRelinkCode('')
+                  setRelinkDob('')
+                  setRelinkVerifiedInPerson(false)
+                }
+              }}
+            >
+              Verify &amp; Re-link
+            </button>
+          </div>
+          <label className="cf-beacon-pref-item" style={{ marginTop: 8 }}>
+            <input
+              type="checkbox"
+              checked={relinkVerifiedInPerson}
+              onChange={(e) => setRelinkVerifiedInPerson(e.target.checked)}
+            />
+            <span>
+              I verified the participant&apos;s identity in person (Patient ID + DOB is a lookup aid only, not standalone identity proof).
+            </span>
+          </label>
+        </section>
+      )}
     </div>
   )
 }

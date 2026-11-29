@@ -57,6 +57,19 @@ export interface DbVisit {
   preferred_doctor_id?: string | null
   assigned_doctor_id?: string | null
   reassignment_requested_to?: string | null
+  patient_profile_id?: string | null
+}
+
+export interface DbPatientProfile {
+  id: string
+  facility_id: string
+  patient_code: string
+  full_name: string
+  date_of_birth: string
+  is_synthetic_demo: boolean
+  consent_recorded_at: string
+  created_at: string
+  updated_at: string
 }
 
 export interface DbCounter {

@@ -13,6 +13,7 @@ import {
   Monitor,
   Palette,
   RefreshCw,
+  ScanFace,
   SlidersHorizontal,
   Ticket,
   UserRoundPlus,
@@ -27,6 +28,7 @@ import {
   isConsultationService,
   isValidTransition,
   runCounterfactualSimulation,
+
   sortServiceQueue,
 } from '@/lib/careflow-engine'
 import { announceTokenCall, triggerQuietZonePulse } from '@/lib/careflow-media'
@@ -45,31 +47,44 @@ import type {
 import {
   approveSimulationAction,
   callNextInServiceAction,
+  createVisitForExistingKioskProfileAction,
   cycleCounterStatusAction,
   exitPatientAccessAction,
+  listStaffPatientProfilesAction,
   loadSeedAction,
   lookupByPasscodeAction,
   offerDoctorReassignmentAction,
   overridePriorityAction,
+  registerKioskProfileVisitAction,
   registerVisitAction,
   rejectSimulationAction,
   respondDoctorReassignmentAction,
   runAndSaveSimulationAction,
+  setKioskDemoModeAction,
   toggleSteppingOutAction,
   transitionTokenAction,
   updateDoctorAvailabilityAction,
   upsertDoctorAction,
+  verifyAndRelinkProfileAction,
 } from '@/app/actions/queue-actions'
 import { AdminView } from '@/components/careflow/AdminView'
 import { DemoControlsDrawer } from '@/components/careflow/DemoControlsDrawer'
+import { FaceKioskView, type RelinkedProfileCandidate } from '@/components/careflow/FaceKioskView'
 import { PatientView } from '@/components/careflow/PatientView'
+import {
+  ACTIVE_KIOSK_STATUSES,
+  generateRandomPatientCode,
+  removeEnrolmentBySubjectKey,
+  validateProfileInputs,
+  type FaceEnrolment,
+} from '@/lib/face-kiosk'
 import { RegistrationView } from '@/components/careflow/RegistrationView'
 import { StaffView } from '@/components/careflow/StaffView'
 import { ConnectionPill } from '@/components/careflow/StatusBadge'
 import { TopCommandStrip } from '@/components/careflow/TopCommandStrip'
 import { WaitingHallTvView } from '@/components/careflow/WaitingHallTvView'
 
-type ViewId = 'desk' | 'patient' | 'staff' | 'admin' | 'hall'
+type ViewId = 'desk' | 'patient' | 'staff' | 'admin' | 'kiosk' | 'hall'
 type ThemeId = 'teal' | 'night' | 'ivory' | 'cobalt' | 'emerald' | 'obsidian'
 
 const THEMES: { id: ThemeId; label: string }[] = [
@@ -86,6 +101,7 @@ const TABS: { id: ViewId; label: string; title: string; shortLabel: string; icon
   { id: 'desk', label: 'Registration', title: 'Registration Desk', shortLabel: 'Register', icon: UserRoundPlus },
   { id: 'patient', label: 'Patient Dashboard', title: 'Patient Dashboard', shortLabel: 'Patient', icon: Ticket },
   { id: 'staff', label: 'Staff Console', title: 'Staff Console', shortLabel: 'Staff', icon: ListChecks },
+  { id: 'kiosk', label: 'Face Kiosk (Demo)', title: 'Experimental face-access demo', shortLabel: 'Kiosk', icon: ScanFace },
   { id: 'hall', label: 'Waiting Hall', title: 'Waiting Hall TV', shortLabel: 'TV', icon: Monitor },
 ]
 
@@ -113,6 +129,15 @@ export default function CareFlowApp() {
   const [splitMode, setSplitMode] = useState(false)
   const [secondaryTab, setSecondaryTab] = useState<ViewId>('hall')
   const [demoOpen, setDemoOpen] = useState(false)
+  const [faceDemoEnabled, setFaceDemoEnabled] = useState(false)
+  const [faceRoster, setFaceRoster] = useState<FaceEnrolment[]>([])
+  const [relinkedProfile, setRelinkedProfile] = useState<RelinkedProfileCandidate | null>(null)
+  const [staffVisitProfiles, setStaffVisitProfiles] = useState<
+    Record<string, { patientCode: string; fullName: string; dateOfBirth: string }>
+  >({})
+  const [localDemoProfiles, setLocalDemoProfiles] = useState<
+    { id: string; patientCode: string; fullName: string; dateOfBirth: string }[]
+  >([])
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const mobileMenuBtnRef = useRef<HTMLButtonElement | null>(null)
   const mobileCloseBtnRef = useRef<HTMLButtonElement | null>(null)
@@ -279,6 +304,273 @@ export default function CareFlowApp() {
       triggerQuietZonePulse()
     }
   }, [quietZone, currentToken?.status, currentWait?.patientsAhead])
+
+  useEffect(() => {
+    if (demoMode || !supabaseReady || !staffSession) {
+      setStaffVisitProfiles({})
+      return
+    }
+    let cancelled = false
+    listStaffPatientProfilesAction().then((res) => {
+      if (!cancelled && res.ok && res.data) {
+        setStaffVisitProfiles(res.data.visitProfiles)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [demoMode, supabaseReady, staffSession, state.tokens.length])
+
+  const handleRegisterKioskProfileAndVisit = async ({
+    fullName,
+    dateOfBirth,
+    service: kioskService,
+    preferredDoctorId: kioskDocId,
+    embedding,
+    subjectKey,
+  }: {
+    fullName: string
+    dateOfBirth: string
+    service: ServicePoint
+    preferredDoctorId: string | null
+    embedding: number[]
+    subjectKey: string
+  }): Promise<{ token: Token; patientCode: string; patientProfileId: string } | { error: string }> => {
+    const validated = validateProfileInputs(fullName, dateOfBirth)
+    if (!validated.ok) return { error: validated.error }
+
+    if (registrationLock.current) {
+      return { error: 'Duplicate submit blocked — that visit was just submitted.' }
+    }
+    registrationLock.current = true
+    window.setTimeout(() => {
+      registrationLock.current = false
+    }, 4000)
+
+    if (!demoMode && supabaseReady) {
+      const idempotencyKey = `kiosk-${kioskService}-${subjectKey}-${Math.floor(Date.now() / 4000)}`
+      const res = await registerKioskProfileVisitAction({
+        fullName: validated.cleanName,
+        dateOfBirth: validated.cleanDob,
+        service: kioskService,
+        preferredDoctorId: kioskDocId,
+        idempotencyKey,
+        consentConfirmed: true,
+      })
+      if (!res.ok || !res.data) {
+        return { error: res.error ?? 'Failed to register kiosk profile and visit.' }
+      }
+      const { token, patientCode, patientProfileId } = res.data
+      setFaceRoster((prev) => [
+        ...prev,
+        {
+          subjectKey,
+          patientProfileId,
+          patientCode,
+          tokenId: token.id,
+          department: token.service,
+          embedding,
+          createdAt: Date.now(),
+        },
+      ])
+      await refreshSupabase()
+      return { token, patientCode, patientProfileId }
+    }
+
+    // Local Demo Mode synthetic profile + visit
+    const now = Date.now()
+    const patientProfileId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `prof-${now}`
+    const patientCode = generateRandomPatientCode()
+    setLocalDemoProfiles((prev) => [
+      ...prev,
+      { id: patientProfileId, patientCode, fullName: validated.cleanName, dateOfBirth: validated.cleanDob },
+    ])
+
+    const maxNum = Math.max(109, ...state.tokens.map((t) => Number(t.id.split('-')[1]) || 0))
+    const newId = `SYN-${maxNum + 1}`
+    const code = generatePassCode(state.tokens.map((t) => t.code))
+    const newToken: Token = {
+      id: newId,
+      code,
+      service: kioskService,
+      priority: 'Normal',
+      group: '',
+      status: 'Waiting',
+      steppingOut: false,
+      steppingOutAt: null,
+      graceRemaining: null,
+      created: now,
+      updated: now,
+      calledAt: null,
+      serviceStartedAt: null,
+      completedAt: null,
+      counterId: null,
+      familyOffsetMin: 0,
+      completedServices: [],
+      confirmedNextService: null,
+      preferredDoctorId: isConsultationService(kioskService) ? kioskDocId : null,
+      assignedDoctorId: null,
+      reassignmentRequestedTo: null,
+    }
+
+    commitState((prev) => ({
+      ...prev,
+      tokens: [...prev.tokens, newToken],
+      lastUpdated: now,
+      audit: [
+        {
+          id: `aud-${now}-kiosk`,
+          timestamp: now,
+          timeLabel: formatTimeLabel(now),
+          actor: 'Kiosk Demo',
+          action: 'Profile & Token Issued',
+          detail: `${newId} linked to ${patientCode} in ${kioskService}`,
+          kind: 'info',
+        },
+        ...prev.audit,
+      ],
+    }))
+
+    setStaffVisitProfiles((prev) => ({
+      ...prev,
+      [newId]: { patientCode, fullName: validated.cleanName, dateOfBirth: validated.cleanDob },
+    }))
+    setFaceRoster((prev) => [
+      ...prev,
+      {
+        subjectKey,
+        patientProfileId,
+        patientCode,
+        tokenId: newId,
+        department: kioskService,
+        embedding,
+        createdAt: now,
+      },
+    ])
+    return { token: newToken, patientCode, patientProfileId }
+  }
+
+  const handleCreateVisitForKioskProfile = async ({
+    patientProfileId,
+    patientCode,
+    service: kioskService,
+    preferredDoctorId: kioskDocId,
+  }: {
+    patientProfileId: string
+    patientCode: string
+    service: ServicePoint
+    preferredDoctorId: string | null
+  }): Promise<{ token: Token; created: boolean } | { error: string }> => {
+    if (!demoMode && supabaseReady) {
+      const idempotencyKey = `kiosk-ret-${patientCode}-${kioskService}-${Math.floor(Date.now() / 4000)}`
+      const res = await createVisitForExistingKioskProfileAction({
+        patientProfileId,
+        patientCode,
+        service: kioskService,
+        preferredDoctorId: kioskDocId,
+        idempotencyKey,
+      })
+      if (!res.ok || !res.data) {
+        return { error: res.error ?? 'Could not create returning visit.' }
+      }
+      await refreshSupabase()
+      return res.data
+    }
+
+    const existingActive = state.tokens.find(
+      (t) =>
+        staffVisitProfiles[t.id]?.patientCode === patientCode &&
+        ACTIVE_KIOSK_STATUSES.has(t.status),
+    )
+    if (existingActive) {
+      return { token: existingActive, created: false }
+    }
+
+    const prof = localDemoProfiles.find((p) => p.id === patientProfileId && p.patientCode === patientCode)
+    if (!prof) return { error: 'Patient profile not found.' }
+
+    const now = Date.now()
+    const maxNum = Math.max(109, ...state.tokens.map((t) => Number(t.id.split('-')[1]) || 0))
+    const newId = `SYN-${maxNum + 1}`
+    const code = generatePassCode(state.tokens.map((t) => t.code))
+    const newToken: Token = {
+      id: newId,
+      code,
+      service: kioskService,
+      priority: 'Normal',
+      group: '',
+      status: 'Waiting',
+      steppingOut: false,
+      steppingOutAt: null,
+      graceRemaining: null,
+      created: now,
+      updated: now,
+      calledAt: null,
+      serviceStartedAt: null,
+      completedAt: null,
+      counterId: null,
+      familyOffsetMin: 0,
+      completedServices: [],
+      confirmedNextService: null,
+      preferredDoctorId: isConsultationService(kioskService) ? kioskDocId : null,
+      assignedDoctorId: null,
+      reassignmentRequestedTo: null,
+    }
+    commitState((prev) => ({
+      ...prev,
+      tokens: [...prev.tokens, newToken],
+      lastUpdated: now,
+    }))
+    setStaffVisitProfiles((prev) => ({
+      ...prev,
+      [newId]: { patientCode: prof.patientCode, fullName: prof.fullName, dateOfBirth: prof.dateOfBirth },
+    }))
+    return { token: newToken, created: true }
+  }
+
+  const handleVerifyRelinkProfile = async (
+    patientCode: string,
+    dateOfBirth: string,
+    staffVerifiedInPerson: boolean,
+  ): Promise<boolean> => {
+    if (!demoMode && supabaseReady) {
+      setPendingKey('relink-profile')
+      const res = await verifyAndRelinkProfileAction({
+        patientCode,
+        dateOfBirth,
+        staffVerifiedInPerson,
+      })
+      setPendingKey(null)
+      if (!res.ok || !res.data) {
+        setFeedback({ kind: 'error', text: res.error ?? 'Could not verify patient profile.' })
+        return false
+      }
+      setRelinkedProfile(res.data)
+      setFeedback({ kind: 'success', text: res.notice ?? 'Profile verified for kiosk re-enrolment.' })
+      return true
+    }
+
+    const cleanCode = patientCode.trim().toUpperCase()
+    const prof = localDemoProfiles.find((p) => p.patientCode === cleanCode && p.dateOfBirth === dateOfBirth)
+    if (!prof) {
+      setFeedback({ kind: 'error', text: 'No matching local demo profile found for that Patient ID and DOB.' })
+      return false
+    }
+    const active = state.tokens.find(
+      (t) => staffVisitProfiles[t.id]?.patientCode === prof.patientCode && ACTIVE_KIOSK_STATUSES.has(t.status),
+    )
+    setRelinkedProfile({
+      patientProfileId: prof.id,
+      patientCode: prof.patientCode,
+      fullName: prof.fullName,
+      activeTokenId: active?.id ?? null,
+    })
+    setFeedback({ kind: 'success', text: `Verified ${prof.patientCode} for temporary face re-enrolment.` })
+    return true
+  }
 
   const handleRegister = async () => {
     setFormError('')
@@ -927,6 +1219,9 @@ export default function CareFlowApp() {
   }
 
   const canAccessView = (view: ViewId): boolean => {
+    if (view === 'kiosk') {
+      return faceDemoEnabled && (demoMode || !supabaseReady || staffSession?.role === 'administrator')
+    }
     if (demoMode || !supabaseReady) return true
     if (lockedPatientTokenId) return view === 'patient'
     if (view === 'hall' || view === 'patient') return true
@@ -944,15 +1239,18 @@ export default function CareFlowApp() {
 
   // Role-specific sidebar navigation: Patient gets no sidebar; Staff sees Registration, Staff Console + TV; Admin sees all
   const visibleTabs = useMemo(() => {
-    if (demoMode || !supabaseReady) return TABS
+    const filterKiosk = (tabs: typeof TABS) =>
+      faceDemoEnabled ? tabs : tabs.filter((t) => t.id !== 'kiosk')
+
+    if (demoMode || !supabaseReady) return filterKiosk(TABS)
     if (lockedPatientTokenId || !staffSession) {
       return TABS.filter((t) => t.id === 'patient' || t.id === 'hall')
     }
     if (staffSession.role === 'registration_staff' || staffSession.role === 'counter_staff') {
       return TABS.filter((t) => t.id === 'desk' || t.id === 'staff' || t.id === 'hall')
     }
-    return TABS
-  }, [demoMode, supabaseReady, lockedPatientTokenId, staffSession])
+    return filterKiosk(TABS)
+  }, [demoMode, supabaseReady, lockedPatientTokenId, staffSession, faceDemoEnabled])
 
   // Auto-route signed-in Staff/Admin to their role's dedicated interface if currently on a disallowed tab
   useEffect(() => {
@@ -1084,6 +1382,9 @@ export default function CareFlowApp() {
           onOfferReassignment={handleOfferReassignment}
           pendingKey={pendingKey}
           highlightedTokenIds={highlightedTokenIds}
+          visitProfiles={staffVisitProfiles}
+          faceDemoEnabled={faceDemoEnabled}
+          onVerifyRelinkProfile={handleVerifyRelinkProfile}
         />
       )
     }
@@ -1115,6 +1416,52 @@ export default function CareFlowApp() {
           connected={connected}
           syncError={syncError}
           highlightedTokenIds={highlightedTokenIds}
+        />
+      )
+    }
+
+    if (view === 'kiosk' && faceDemoEnabled) {
+      return (
+        <FaceKioskView
+          tokens={state.tokens}
+          counters={state.counters}
+          doctors={doctors}
+          roster={faceRoster}
+          relinkedProfile={relinkedProfile}
+          onRegisterProfileAndVisit={handleRegisterKioskProfileAndVisit}
+          onCreateVisitForProfile={handleCreateVisitForKioskProfile}
+          onRelinkFaceEnrolment={({
+            patientProfileId,
+            patientCode,
+            tokenId,
+            department,
+            embedding,
+            subjectKey,
+          }) => {
+            setFaceRoster((prev) => [
+              ...prev.filter((r) => r.subjectKey !== subjectKey && r.patientProfileId !== patientProfileId),
+              {
+                subjectKey,
+                patientProfileId,
+                patientCode,
+                tokenId,
+                department,
+                embedding,
+                createdAt: Date.now(),
+              },
+            ])
+            setRelinkedProfile(null)
+          }}
+          onDeleteEnrolment={(subjectKey) => {
+            setFaceRoster((prev) => removeEnrolmentBySubjectKey(prev, subjectKey))
+            setFeedback({ kind: 'success', text: 'Face enrolment deleted from temporary memory.' })
+          }}
+          onClearRoster={() => {
+            setFaceRoster([])
+            setRelinkedProfile(null)
+            setFeedback({ kind: 'success', text: 'All temporary demo face enrolments cleared.' })
+          }}
+          onOpenNonFaceFallback={() => setActiveTab('desk')}
         />
       )
     }
@@ -1169,281 +1516,302 @@ export default function CareFlowApp() {
       )}
 
       {!isSimplifiedLayout && (
-          <aside
-            id="cf-primary-sidebar"
-            className={`cf-sidebar ${mobileNavOpen ? 'is-mobile-open' : ''}`}
-            aria-label="Primary navigation"
-          >
-            <div className="cf-sidebar-head">
-              <a
-                href={`#${visibleTabs[0]?.id ?? 'desk'}`}
-                className="cf-brand"
-                onClick={(e) => {
-                  e.preventDefault()
-                  setActiveTab(visibleTabs[0]?.id ?? 'desk')
+        <aside
+          id="cf-primary-sidebar"
+          className={`cf-sidebar ${mobileNavOpen ? 'is-mobile-open' : ''}`}
+          aria-label="Primary navigation"
+        >
+          <div className="cf-sidebar-head">
+            <a
+              href={`#${visibleTabs[0]?.id ?? 'desk'}`}
+              className="cf-brand"
+              onClick={(e) => {
+                e.preventDefault()
+                setActiveTab(visibleTabs[0]?.id ?? 'desk')
+                setMobileNavOpen(false)
+              }}
+            >
+              <span className="cf-brand-mark cf-cross-mark" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </span>
+              <div>
+                <b>CareFlow</b>
+              </div>
+            </a>
+            <button
+              ref={mobileCloseBtnRef}
+              type="button"
+              className="cf-mobile-close-btn"
+              aria-label="Close navigation menu"
+              onClick={closeMobileNav}
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
+          </div>
+
+          <nav className="cf-nav">
+            {visibleTabs.map(({ id, label, shortLabel, icon: Icon }) => (
+              <button
+                key={id}
+                className={`cf-nav-item ${activeTab === id ? 'active' : ''}`}
+                onClick={() => {
+                  setActiveTab(id)
                   setMobileNavOpen(false)
                 }}
               >
-                <span className="cf-brand-mark cf-cross-mark" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
-                </span>
-                <div>
-                  <b>CareFlow</b>
-                </div>
-              </a>
-              <button
-                ref={mobileCloseBtnRef}
-                type="button"
-                className="cf-mobile-close-btn"
-                aria-label="Close navigation menu"
-                onClick={closeMobileNav}
-              >
-                <X size={20} aria-hidden="true" />
+                <Icon size={17} aria-hidden="true" />
+                <span className="cf-nav-label-full">{label}</span>
+                <span className="cf-nav-label-short">{shortLabel}</span>
               </button>
-            </div>
+            ))}
+          </nav>
 
-            <nav className="cf-nav">
-              {visibleTabs.map(({ id, label, shortLabel, icon: Icon }) => (
-                <button
-                  key={id}
-                  className={`cf-nav-item ${activeTab === id ? 'active' : ''}`}
-                  onClick={() => {
-                    setActiveTab(id)
-                    setMobileNavOpen(false)
-                  }}
-                >
-                  <Icon size={17} aria-hidden="true" />
-                  <span className="cf-nav-label-full">{label}</span>
-                  <span className="cf-nav-label-short">{shortLabel}</span>
-                </button>
-              ))}
-            </nav>
-
-            <div className="cf-sidebar-foot">
-              <div className="cf-facility-badge">
-                <span>{staffSession ? staffSession.role.replace('_', ' ').toUpperCase() : 'FACILITY'}</span>
-                <b>Northstar Medical Center</b>
-              </div>
+          <div className="cf-sidebar-foot">
+            <div className="cf-facility-badge">
+              <span>{staffSession ? staffSession.role.replace('_', ' ').toUpperCase() : 'FACILITY'}</span>
+              <b>Northstar Medical Center</b>
             </div>
-          </aside>
+          </div>
+        </aside>
       )}
 
-          <div className="cf-workspace">
-            <header className="cf-topbar">
-              <div className="cf-topbar-left">
-                {!isSimplifiedLayout && (
+      <div className="cf-workspace">
+        <header className="cf-topbar">
+          <div className="cf-topbar-left">
+            {!isSimplifiedLayout && (
+              <button
+                ref={mobileMenuBtnRef}
+                type="button"
+                className="cf-mobile-menu-btn"
+                aria-label="Open navigation menu"
+                aria-expanded={mobileNavOpen}
+                aria-controls="cf-primary-sidebar"
+                onClick={() => setMobileNavOpen(true)}
+              >
+                <Menu size={20} aria-hidden="true" />
+              </button>
+            )}
+            {isSimplifiedLayout && !lockedPatientTokenId && (
+              <div className="cf-mini-switcher" role="navigation" aria-label="Quick view switcher">
+                <button
+                  className="cf-btn cf-btn-outline cf-btn-sm"
+                  onClick={() => setActiveTab('patient')}
+                >
+                  Patient
+                </button>
+                <button
+                  className={`cf-btn cf-btn-sm ${activeTab === 'hall' ? 'cf-btn-primary' : 'cf-btn-outline'}`}
+                  onClick={() => setActiveTab('hall')}
+                >
+                  TV Board
+                </button>
+                {staffSession && (
                   <button
-                    ref={mobileMenuBtnRef}
-                    type="button"
-                    className="cf-mobile-menu-btn"
-                    aria-label="Open navigation menu"
-                    aria-expanded={mobileNavOpen}
-                    aria-controls="cf-primary-sidebar"
-                    onClick={() => setMobileNavOpen(true)}
+                    className="cf-btn cf-btn-outline cf-btn-sm"
+                    onClick={() => setActiveTab(visibleTabs[0]?.id ?? 'desk')}
                   >
-                    <Menu size={20} aria-hidden="true" />
+                    Back to Workspace
                   </button>
                 )}
-                {isSimplifiedLayout && !lockedPatientTokenId && (
-                  <div className="cf-mini-switcher" role="navigation" aria-label="Quick view switcher">
-                    <button
-                      className="cf-btn cf-btn-outline cf-btn-sm"
-                      onClick={() => setActiveTab('patient')}
-                    >
-                      Patient
-                    </button>
-                    <button
-                      className={`cf-btn cf-btn-sm ${activeTab === 'hall' ? 'cf-btn-primary' : 'cf-btn-outline'}`}
-                      onClick={() => setActiveTab('hall')}
-                    >
-                      TV Board
-                    </button>
-                    {staffSession && (
-                      <button
-                        className="cf-btn cf-btn-outline cf-btn-sm"
-                        onClick={() => setActiveTab(visibleTabs[0]?.id ?? 'desk')}
-                      >
-                        Back to Workspace
-                      </button>
-                    )}
-                  </div>
-                )}
-                <div>
-                  <h1 className="cf-page-title">{activeTabMeta.title}</h1>
-                  <span className="cf-topbar-sub">Northstar Medical Center</span>
-                </div>
               </div>
+            )}
+            <div>
+              <h1 className="cf-page-title">{activeTabMeta.title}</h1>
+              <span className="cf-topbar-sub">Northstar Medical Center</span>
+            </div>
+          </div>
 
-              <div className="cf-topbar-right">
-                <ConnectionPill demoMode={demoMode} connected={connected} syncError={syncError} />
+          <div className="cf-topbar-right">
+            <ConnectionPill demoMode={demoMode} connected={connected} syncError={syncError} />
 
-                <label className="cf-theme-picker" title="Select visual theme">
-                  <Palette size={14} aria-hidden="true" />
+            <label className="cf-theme-picker" title="Select visual theme">
+              <Palette size={14} aria-hidden="true" />
+              <select
+                aria-label="Select theme"
+                className="cf-compact-select"
+                value={theme}
+                onChange={(e) => selectTheme(e.target.value as ThemeId)}
+              >
+                {THEMES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {supabaseReady && !demoMode && (
+              staffSession ? (
+                <div className="cf-role-chip">
+                  <span className="cf-avatar" aria-hidden="true">
+                    {staffSession.displayName.slice(0, 2).toUpperCase()}
+                  </span>
+                  <span>
+                    <b>{staffSession.displayName}</b> · {staffSession.role}
+                  </span>
+                  <button className="cf-icon-btn" onClick={signOutStaff} title="Sign out" aria-label="Sign out">
+                    <LogOut size={15} />
+                  </button>
+                </div>
+              ) : (
+                <a className="cf-btn cf-btn-outline cf-btn-sm" href="/login">
+                  <LogIn size={14} /> Staff Sign-In
+                </a>
+              )
+            )}
+
+            {(demoMode || staffSession?.role === 'administrator') && (
+              <button
+                className={`cf-btn cf-btn-sm ${demoOpen ? 'cf-btn-primary' : 'cf-btn-outline'}`}
+                onClick={() => setDemoOpen(!demoOpen)}
+                aria-expanded={demoOpen}
+              >
+                <SlidersHorizontal size={14} /> Demo controls
+              </button>
+            )}
+          </div>
+        </header>
+
+        <main className={`cf-main ${splitMode ? 'cf-main-split' : ''}`}>
+          {!isSimplifiedLayout && (demoMode || staffSession?.role === 'administrator') && (
+            <TopCommandStrip
+              tokens={state.tokens}
+              counters={state.counters}
+              onOpenDepartment={(svc) => {
+                setStaffFilter(svc)
+                setActiveTab('staff')
+              }}
+              onRegisterClick={() => setActiveTab('desk')}
+              onOpenTv={() => setActiveTab('hall')}
+              onToggleSplit={() => setSplitMode(!splitMode)}
+              splitMode={splitMode}
+              onRefresh={async () => {
+                if (!demoMode && supabaseReady) {
+                  setPendingKey('sync-refresh')
+                  await refreshSupabase()
+                  setPendingKey(null)
+                  setFeedback({ kind: 'success', text: 'Synced with live Supabase queue.' })
+                } else {
+                  setFeedback({ kind: 'success', text: 'Demo Mode state is up to date.' })
+                }
+              }}
+              refreshing={pendingKey === 'sync-refresh'}
+            />
+          )}
+
+          <DemoControlsDrawer
+            open={demoOpen}
+            onClose={() => setDemoOpen(false)}
+            activeSeed={state.activeSeed}
+            splitMode={splitMode}
+            onToggleSplit={() => setSplitMode(!splitMode)}
+            onLoadSeed={handleLoadSeed}
+            onQuickSplit={(p, s) => {
+              setActiveTab(p)
+              setSecondaryTab(s)
+              setSplitMode(true)
+            }}
+            demoMode={demoMode}
+            supabaseReady={supabaseReady}
+            onToggleDemoMode={() => {
+              setDemoMode(!demoMode)
+              setFeedback({
+                kind: 'success',
+                text: !demoMode ? 'Switched to offline Demo Mode (localStorage).' : 'Switched to Live Supabase.',
+              })
+            }}
+            faceDemoEnabled={faceDemoEnabled}
+            onToggleFaceDemo={async () => {
+              const next = !faceDemoEnabled
+              if (!demoMode && supabaseReady) {
+                await setKioskDemoModeAction(next)
+              }
+              setFaceDemoEnabled(next)
+              if (!next) {
+                setFaceRoster([])
+                setRelinkedProfile(null)
+                if (activeTab === 'kiosk') setActiveTab(visibleTabs[0]?.id ?? 'desk')
+              } else {
+                setActiveTab('kiosk')
+              }
+              setFeedback({
+                kind: 'success',
+                text: next
+                  ? 'Experimental face-access demo enabled (temporary in-memory roster only).'
+                  : 'Experimental face-access demo disabled and temporary enrolments cleared.',
+              })
+            }}
+            pending={pendingKey !== null}
+          />
+
+          {syncError && !demoMode && (
+            <div className="cf-alert-banner cf-alert-critical" role="alert">
+              <AlertTriangle size={16} />
+              <div>
+                <b>Connection error:</b> <span>{syncError}</span>
+              </div>
+              <button className="cf-btn cf-btn-outline cf-btn-sm" onClick={() => refreshSupabase()}>
+                <RefreshCw size={13} /> Retry
+              </button>
+            </div>
+          )}
+
+          {feedback && (
+            <div
+              role={feedback.kind === 'error' ? 'alert' : 'status'}
+              className={`cf-feedback ${feedback.kind === 'error' ? 'is-error' : 'is-success'}`}
+            >
+              {feedback.kind === 'error' ? <AlertTriangle size={16} /> : <Check size={16} />}
+              <span>{feedback.text}</span>
+              <div className="cf-feedback-actions">
+                {feedback.retry && (
+                  <button className="cf-btn cf-btn-outline cf-btn-xs" onClick={feedback.retry}>
+                    <RefreshCw size={12} /> Retry
+                  </button>
+                )}
+                <button className="cf-icon-btn" onClick={() => setFeedback(null)} aria-label="Dismiss notification">
+                  ×
+                </button>
+              </div>
+            </div>
+          )}
+
+          {splitMode ? (
+            <div className="cf-split-grid">
+              <div className="cf-split-pane">
+                <div className="cf-split-pane-head">
+                  <b>Primary: {activeTabMeta.label}</b>
+                </div>
+                {renderView(activeTab)}
+              </div>
+              <div className="cf-split-pane">
+                <div className="cf-split-pane-head">
+                  <b>Secondary View</b>
                   <select
-                    aria-label="Select theme"
+                    aria-label="Select secondary view"
                     className="cf-compact-select"
-                    value={theme}
-                    onChange={(e) => selectTheme(e.target.value as ThemeId)}
+                    value={secondaryTab}
+                    onChange={(e) => setSecondaryTab(e.target.value as ViewId)}
                   >
-                    {THEMES.map((t) => (
+                    {TABS.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.label}
                       </option>
                     ))}
                   </select>
-                </label>
-
-                {supabaseReady && !demoMode && (
-                  staffSession ? (
-                    <div className="cf-role-chip">
-                      <span className="cf-avatar" aria-hidden="true">
-                        {staffSession.displayName.slice(0, 2).toUpperCase()}
-                      </span>
-                      <span>
-                        <b>{staffSession.displayName}</b> · {staffSession.role}
-                      </span>
-                      <button className="cf-icon-btn" onClick={signOutStaff} title="Sign out" aria-label="Sign out">
-                        <LogOut size={15} />
-                      </button>
-                    </div>
-                  ) : (
-                    <a className="cf-btn cf-btn-outline cf-btn-sm" href="/login">
-                      <LogIn size={14} /> Staff Sign-In
-                    </a>
-                  )
-                )}
-
-                {(demoMode || staffSession?.role === 'administrator') && (
-                  <button
-                    className={`cf-btn cf-btn-sm ${demoOpen ? 'cf-btn-primary' : 'cf-btn-outline'}`}
-                    onClick={() => setDemoOpen(!demoOpen)}
-                    aria-expanded={demoOpen}
-                  >
-                    <SlidersHorizontal size={14} /> Demo controls
-                  </button>
-                )}
+                </div>
+                {renderView(secondaryTab)}
               </div>
-            </header>
-
-            <main className={`cf-main ${splitMode ? 'cf-main-split' : ''}`}>
-              {!isSimplifiedLayout && (demoMode || staffSession?.role === 'administrator') && (
-                <TopCommandStrip
-                  tokens={state.tokens}
-                  counters={state.counters}
-                  onOpenDepartment={(svc) => {
-                    setStaffFilter(svc)
-                    setActiveTab('staff')
-                  }}
-                  onRegisterClick={() => setActiveTab('desk')}
-                  onOpenTv={() => setActiveTab('hall')}
-                  onToggleSplit={() => setSplitMode(!splitMode)}
-                  splitMode={splitMode}
-                  onRefresh={async () => {
-                    if (!demoMode && supabaseReady) {
-                      setPendingKey('sync-refresh')
-                      await refreshSupabase()
-                      setPendingKey(null)
-                      setFeedback({ kind: 'success', text: 'Synced with live Supabase queue.' })
-                    } else {
-                      setFeedback({ kind: 'success', text: 'Demo Mode state is up to date.' })
-                    }
-                  }}
-                  refreshing={pendingKey === 'sync-refresh'}
-                />
-              )}
-
-              <DemoControlsDrawer
-                open={demoOpen}
-                onClose={() => setDemoOpen(false)}
-                activeSeed={state.activeSeed}
-                splitMode={splitMode}
-                onToggleSplit={() => setSplitMode(!splitMode)}
-                onLoadSeed={handleLoadSeed}
-                onQuickSplit={(p, s) => {
-                  setActiveTab(p)
-                  setSecondaryTab(s)
-                  setSplitMode(true)
-                }}
-                demoMode={demoMode}
-                supabaseReady={supabaseReady}
-                onToggleDemoMode={() => {
-                  setDemoMode(!demoMode)
-                  setFeedback({
-                    kind: 'success',
-                    text: !demoMode ? 'Switched to offline Demo Mode (localStorage).' : 'Switched to Live Supabase.',
-                  })
-                }}
-                pending={pendingKey !== null}
-              />
-
-              {syncError && !demoMode && (
-                <div className="cf-alert-banner cf-alert-critical" role="alert">
-                  <AlertTriangle size={16} />
-                  <div>
-                    <b>Connection error:</b> <span>{syncError}</span>
-                  </div>
-                  <button className="cf-btn cf-btn-outline cf-btn-sm" onClick={() => refreshSupabase()}>
-                    <RefreshCw size={13} /> Retry
-                  </button>
-                </div>
-              )}
-
-              {feedback && (
-                <div
-                  role={feedback.kind === 'error' ? 'alert' : 'status'}
-                  className={`cf-feedback ${feedback.kind === 'error' ? 'is-error' : 'is-success'}`}
-                >
-                  {feedback.kind === 'error' ? <AlertTriangle size={16} /> : <Check size={16} />}
-                  <span>{feedback.text}</span>
-                  <div className="cf-feedback-actions">
-                    {feedback.retry && (
-                      <button className="cf-btn cf-btn-outline cf-btn-xs" onClick={feedback.retry}>
-                        <RefreshCw size={12} /> Retry
-                      </button>
-                    )}
-                    <button className="cf-icon-btn" onClick={() => setFeedback(null)} aria-label="Dismiss notification">
-                      ×
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {splitMode ? (
-                <div className="cf-split-grid">
-                  <div className="cf-split-pane">
-                    <div className="cf-split-pane-head">
-                      <b>Primary: {activeTabMeta.label}</b>
-                    </div>
-                    {renderView(activeTab)}
-                  </div>
-                  <div className="cf-split-pane">
-                    <div className="cf-split-pane-head">
-                      <b>Secondary View</b>
-                      <select
-                        aria-label="Select secondary view"
-                        className="cf-compact-select"
-                        value={secondaryTab}
-                        onChange={(e) => setSecondaryTab(e.target.value as ViewId)}
-                      >
-                        {TABS.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {renderView(secondaryTab)}
-                  </div>
-                </div>
-              ) : (
-                <div key={activeTab} className="cf-view-enter">
-                  {renderView(activeTab)}
-                </div>
-              )}
-            </main>
-          </div>
-        </div>
-      )
-      }
+            </div>
+          ) : (
+            <div key={activeTab} className="cf-view-enter">
+              {renderView(activeTab)}
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  )
+}

@@ -1,5 +1,6 @@
 'use server'
 
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import { cookies, headers } from 'next/headers'
 import {
   SERVICES,
@@ -19,10 +20,11 @@ import type {
   Token,
   TokenStatus,
 } from '@/lib/careflow-types'
+import { generateRandomPatientCode, validateProfileInputs } from '@/lib/face-kiosk'
 import { dbCounterToCounter, dbVisitToToken } from '@/lib/supabase/adapters'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { getSupabaseServerClient } from '@/lib/supabase/server'
-import type { DbCounter, DbDoctor, DbStaffRole, DbVisit } from '@/lib/supabase/types'
+import type { DbCounter, DbDoctor, DbPatientProfile, DbStaffRole, DbVisit } from '@/lib/supabase/types'
 
 const DEFAULT_FACILITY_ID = '00000000-0000-0000-0000-000000000001'
 
@@ -1409,4 +1411,587 @@ export async function selfCheckInPatientAction(params: {
   })
 
   return { ok: true, data: { token: dbVisitToToken(visitRow) } }
+}
+
+
+const KIOSK_DEMO_COOKIE = 'careflow_kiosk_demo'
+
+function signKioskToken(facilityId: string, issuedAt: number): string {
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || 'careflow-local-kiosk-secret'
+  const payload = `${facilityId}:${issuedAt}`
+  const sig = createHmac('sha256', secret).update(payload).digest('hex')
+  return `${payload}:${sig}`
+}
+
+function verifyKioskToken(raw: string | undefined): { facilityId: string } | null {
+  if (!raw) return null
+  const parts = raw.split(':')
+  if (parts.length !== 3) return null
+  const [facilityId, issuedStr, sig] = parts
+  const issuedAt = Number(issuedStr)
+  if (!facilityId || !Number.isFinite(issuedAt)) return null
+  if (Date.now() - issuedAt > 12 * 60 * 60 * 1000) return null
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || 'careflow-local-kiosk-secret'
+  const expected = createHmac('sha256', secret).update(`${facilityId}:${issuedStr}`).digest('hex')
+  try {
+    const a = Buffer.from(sig, 'hex')
+    const b = Buffer.from(expected, 'hex')
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null
+    return { facilityId }
+  } catch {
+    return null
+  }
+}
+
+async function requireKioskOrStaffAccess(): Promise<
+  { ok: true; facilityId: string } | { ok: false; error: string }
+> {
+  const staff = await requireStaffRole(['registration_staff', 'counter_staff', 'administrator'])
+  if (staff.ok) return { ok: true, facilityId: staff.staff.facilityId }
+
+  const cookieStore = await cookies()
+  const kioskCookie = cookieStore.get(KIOSK_DEMO_COOKIE)?.value
+  const verified = verifyKioskToken(kioskCookie)
+  if (verified) return { ok: true, facilityId: verified.facilityId }
+
+  return {
+    ok: false,
+    error: 'Unauthorized: enable Experimental face-access demo from an authorized staff/admin session first.',
+  }
+}
+
+export async function setKioskDemoModeAction(enabled: boolean): Promise<ActionResult> {
+  const auth = await requireStaffRole(['registration_staff', 'counter_staff', 'administrator'])
+  if (!auth.ok) return { ok: false, error: auth.error }
+
+  const cookieStore = await cookies()
+  if (!enabled) {
+    cookieStore.delete(KIOSK_DEMO_COOKIE)
+    return { ok: true }
+  }
+
+  cookieStore.set(KIOSK_DEMO_COOKIE, signKioskToken(auth.staff.facilityId, Date.now()), {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 60 * 60 * 12,
+  })
+  return { ok: true }
+}
+
+/**
+ * Narrowly scoped Experimental Face-Access Demo registration:
+ * Creates a synthetic patient_profiles row (with permanent random Patient ID + collision retry)
+ * and links a new visit token into the selected department/doctor queue.
+ * Enforces server-side authorization (staff session OR staff-issued HttpOnly kiosk cookie).
+ */
+export async function registerKioskProfileVisitAction(params: {
+  fullName: string
+  dateOfBirth: string
+  service: ServicePoint
+  preferredDoctorId?: string | null
+  idempotencyKey: string
+  consentConfirmed: boolean
+}): Promise<ActionResult<{ token: Token; patientCode: string; patientProfileId: string }>> {
+  const auth = await requireKioskOrStaffAccess()
+  if (!auth.ok) return { ok: false, error: auth.error }
+
+  if (!params.consentConfirmed) {
+    return { ok: false, error: 'Explicit consent is required before kiosk registration.' }
+  }
+  const validated = validateProfileInputs(params.fullName, params.dateOfBirth)
+  if (!validated.ok) return { ok: false, error: validated.error }
+
+  if (!SERVICES.includes(params.service)) {
+    return { ok: false, error: 'Unsupported department selected.' }
+  }
+
+  const admin = getSupabaseAdmin()
+  if (!admin) return { ok: false, error: 'SUPABASE_NOT_CONFIGURED' }
+
+  const facilityId = await ensureFacility(admin, auth.facilityId)
+
+  // Check idempotency key first to block duplicate submission
+  const { data: existingVisit } = await admin
+    .from('visits')
+    .select('*')
+    .eq('idempotency_key', params.idempotencyKey)
+    .maybeSingle()
+
+  if (existingVisit) {
+    const ev = existingVisit as DbVisit
+    if (ev.patient_profile_id) {
+      const { data: prof } = await admin
+        .from('patient_profiles')
+        .select('id, patient_code')
+        .eq('id', ev.patient_profile_id)
+        .single()
+      if (prof) {
+        return {
+          ok: true,
+          data: {
+            token: dbVisitToToken(ev),
+            patientCode: (prof as { patient_code: string }).patient_code,
+            patientProfileId: (prof as { id: string }).id,
+          },
+          notice: `Existing visit ${ev.token_id} returned (duplicate submit blocked).`,
+        }
+      }
+    }
+    return { ok: false, error: 'Duplicate submission blocked.' }
+  }
+
+  let validDoctorId: string | null = null
+  let doctorLabel = ''
+  if (isConsultationService(params.service) && params.preferredDoctorId) {
+    const { data: docData } = await admin
+      .from('doctors')
+      .select('id, name, department_name, facility_id')
+      .eq('id', params.preferredDoctorId)
+      .single()
+    const doc = docData as DbDoctor | null
+    if (!doc || doc.facility_id !== facilityId || doc.department_name !== params.service) {
+      return { ok: false, error: 'Selected doctor is not eligible for this department.' }
+    }
+    validDoctorId = doc.id
+    doctorLabel = ` · Doctor: ${doc.name}`
+  }
+
+  let patientCode = ''
+  let profileRow: unknown = null
+  let profileErr: { message?: string; code?: string } | null = null
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    patientCode = generateRandomPatientCode()
+    const ins = await admin
+      .from('patient_profiles')
+      .insert({
+        facility_id: facilityId,
+        patient_code: patientCode,
+        full_name: validated.cleanName,
+        date_of_birth: validated.cleanDob,
+        is_synthetic_demo: true,
+        consent_recorded_at: new Date().toISOString(),
+      })
+      .select('*')
+      .single()
+
+    if (!ins.error && ins.data) {
+      profileRow = ins.data
+      profileErr = null
+      break
+    }
+    profileErr = ins.error
+    if (ins.error?.code !== '23505') break
+  }
+
+  if (profileErr || !profileRow) {
+    const msg = profileErr?.message ?? 'Could not create patient profile.'
+    if (msg.includes('patient_profiles')) {
+      return {
+        ok: false,
+        error: 'Database migration 003_patient_profiles.sql is not yet applied in Supabase SQL Editor.',
+      }
+    }
+    return { ok: false, error: msg }
+  }
+
+  const profile = profileRow as DbPatientProfile
+  const [{ data: tokenIdData }, { data: passcodeData }] = await Promise.all([
+    admin.rpc('generate_token_id', { p_facility_id: facilityId }),
+    admin.rpc('generate_passcode'),
+  ])
+
+  const tokenId = (tokenIdData as string) || `OPD-${Math.floor(200 + Math.random() * 700)}`
+  const passcode = (passcodeData as string) || `CF-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+  const nowIso = new Date().toISOString()
+
+  const { data: inserted, error: insertErr } = await admin
+    .from('visits')
+    .insert({
+      facility_id: facilityId,
+      token_id: tokenId,
+      passcode,
+      department_name: params.service,
+      priority: 'Normal',
+      family_group: '',
+      status: 'Waiting',
+      family_offset_min: 0,
+      idempotency_key: params.idempotencyKey,
+      preferred_doctor_id: validDoctorId,
+      patient_profile_id: profile.id,
+      created_at: nowIso,
+      updated_at: nowIso,
+    })
+    .select('*')
+    .single()
+
+  if (insertErr || !inserted) {
+    return { ok: false, error: insertErr?.message ?? 'Failed to insert linked kiosk visit.' }
+  }
+
+  const visitRow = inserted as DbVisit
+  await admin.from('queue_entries').insert({
+    visit_id: visitRow.id,
+    department_name: params.service,
+  })
+
+  await logAudit(
+    admin,
+    facilityId,
+    'Kiosk Demo',
+    'Profile & Token Issued',
+    `${tokenId} linked to ${patientCode} in ${params.service}${doctorLabel}`,
+    'info',
+  )
+
+  return {
+    ok: true,
+    notice: `Issued ${tokenId} linked to ${patientCode}.`,
+    data: {
+      token: dbVisitToToken(visitRow),
+      patientCode: profile.patient_code,
+      patientProfileId: profile.id,
+    },
+  }
+}
+
+/**
+ * Returning verified profile: checks for an existing active visit first (no duplicate created);
+ * if none exists, creates a fresh visit token linked to the same Patient ID.
+ */
+export async function createVisitForExistingKioskProfileAction(params: {
+  patientProfileId: string
+  patientCode: string
+  service: ServicePoint
+  preferredDoctorId?: string | null
+  idempotencyKey: string
+}): Promise<ActionResult<{ token: Token; created: boolean }>> {
+  const auth = await requireKioskOrStaffAccess()
+  if (!auth.ok) return { ok: false, error: auth.error }
+
+  if (!SERVICES.includes(params.service)) {
+    return { ok: false, error: 'Unsupported department selected.' }
+  }
+
+  const admin = getSupabaseAdmin()
+  if (!admin) return { ok: false, error: 'SUPABASE_NOT_CONFIGURED' }
+
+  const { data: profileData, error: profErr } = await admin
+    .from('patient_profiles')
+    .select('*')
+    .eq('id', params.patientProfileId)
+    .eq('patient_code', params.patientCode)
+    .eq('facility_id', auth.facilityId)
+    .single()
+
+  if (profErr || !profileData) {
+    return { ok: false, error: 'Patient profile not found or could not be verified.' }
+  }
+  const profile = profileData as DbPatientProfile
+
+  // Check if an active visit already exists for this profile
+  const { data: activeVisits } = await admin
+    .from('visits')
+    .select('*')
+    .eq('patient_profile_id', profile.id)
+    .in('status', ['Registered', 'Waiting', 'Called', 'In Service', 'Skipped'])
+    .order('created_at', { ascending: false })
+    .limit(1)
+
+  if (activeVisits && activeVisits.length > 0) {
+    return {
+      ok: true,
+      notice: `Active visit ${(activeVisits[0] as DbVisit).token_id} already exists.`,
+      data: { token: dbVisitToToken(activeVisits[0] as DbVisit), created: false },
+    }
+  }
+
+  // Idempotency guard
+  const { data: existingIdem } = await admin
+    .from('visits')
+    .select('*')
+    .eq('idempotency_key', params.idempotencyKey)
+    .maybeSingle()
+  if (existingIdem) {
+    return {
+      ok: true,
+      data: { token: dbVisitToToken(existingIdem as DbVisit), created: false },
+    }
+  }
+
+  let validDoctorId: string | null = null
+  let doctorLabel = ''
+  if (isConsultationService(params.service) && params.preferredDoctorId) {
+    const { data: docData } = await admin
+      .from('doctors')
+      .select('id, name, department_name, facility_id')
+      .eq('id', params.preferredDoctorId)
+      .single()
+    const doc = docData as DbDoctor | null
+    if (!doc || doc.facility_id !== profile.facility_id || doc.department_name !== params.service) {
+      return { ok: false, error: 'Selected doctor is not eligible for this department.' }
+    }
+    validDoctorId = doc.id
+    doctorLabel = ` · Doctor: ${doc.name}`
+  }
+
+  const [{ data: tokenIdData }, { data: passcodeData }] = await Promise.all([
+    admin.rpc('generate_token_id', { p_facility_id: profile.facility_id }),
+    admin.rpc('generate_passcode'),
+  ])
+  const tokenId = (tokenIdData as string) || `OPD-${Math.floor(200 + Math.random() * 700)}`
+  const passcode = (passcodeData as string) || `CF-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+  const nowIso = new Date().toISOString()
+
+  const { data: inserted, error: insErr } = await admin
+    .from('visits')
+    .insert({
+      facility_id: profile.facility_id,
+      token_id: tokenId,
+      passcode,
+      department_name: params.service,
+      priority: 'Normal',
+      family_group: '',
+      status: 'Waiting',
+      family_offset_min: 0,
+      idempotency_key: params.idempotencyKey,
+      preferred_doctor_id: validDoctorId,
+      patient_profile_id: profile.id,
+      created_at: nowIso,
+      updated_at: nowIso,
+    })
+    .select('*')
+    .single()
+
+  if (insErr || !inserted) {
+    return { ok: false, error: insErr?.message ?? 'Could not create returning visit.' }
+  }
+
+  const visitRow = inserted as DbVisit
+  await admin.from('queue_entries').insert({
+    visit_id: visitRow.id,
+    department_name: params.service,
+  })
+
+  await logAudit(
+    admin,
+    profile.facility_id,
+    'Kiosk Demo',
+    'Returning Visit',
+    `${tokenId} issued for returning profile ${profile.patient_code} in ${params.service}${doctorLabel}`,
+    'info',
+  )
+
+  return {
+    ok: true,
+    notice: `Issued new visit ${tokenId} for ${profile.patient_code}.`,
+    data: { token: dbVisitToToken(visitRow), created: true },
+  }
+}
+
+/**
+ * Narrowly scoped public-style active token status for a face-matched profile.
+ * Never returns full name, DOB, passcode, or medical history.
+ */
+export async function getKioskActiveTokenStatusAction(patientProfileId: string): Promise<
+  ActionResult<{
+    activeToken: {
+      id: string
+      service: ServicePoint
+      counterId: string | null
+      status: TokenStatus
+      updated: number
+    } | null
+  }>
+> {
+  const auth = await requireKioskOrStaffAccess()
+  if (!auth.ok) return { ok: false, error: auth.error }
+
+  const admin = getSupabaseAdmin()
+  if (!admin) return { ok: false, error: 'SUPABASE_NOT_CONFIGURED' }
+
+  const { data } = await admin
+    .from('visits')
+    .select('token_id, department_name, counter_id, status, updated_at')
+    .eq('patient_profile_id', patientProfileId)
+    .eq('facility_id', auth.facilityId)
+    .in('status', ['Registered', 'Waiting', 'Called', 'In Service', 'Skipped'])
+    .order('created_at', { ascending: false })
+    .limit(1)
+
+  if (!data || data.length === 0) {
+    return { ok: true, data: { activeToken: null } }
+  }
+
+  const row = data[0] as {
+    token_id: string
+    department_name: ServicePoint
+    counter_id: string | null
+    status: TokenStatus
+    updated_at: string
+  }
+
+  return {
+    ok: true,
+    data: {
+      activeToken: {
+        id: row.token_id,
+        service: row.department_name,
+        counterId: row.counter_id,
+        status: row.status,
+        updated: new Date(row.updated_at).getTime(),
+      },
+    },
+  }
+}
+
+/**
+ * Staff-only: lists facility-scoped patient profiles and active visit links for Staff Console.
+ */
+export async function listStaffPatientProfilesAction(): Promise<
+  ActionResult<{
+    visitProfiles: Record<string, { patientCode: string; fullName: string; dateOfBirth: string }>
+  }>
+> {
+  const auth = await requireStaffRole(['registration_staff', 'counter_staff', 'administrator'])
+  if (!auth.ok) return { ok: false, error: auth.error }
+
+  const admin = getSupabaseAdmin()
+  if (!admin) return { ok: false, error: 'SUPABASE_NOT_CONFIGURED' }
+
+  const { data: visitsData, error: vErr } = await admin
+    .from('visits')
+    .select('token_id, patient_profile_id')
+    .eq('facility_id', auth.staff.facilityId)
+    .not('patient_profile_id', 'is', null)
+
+  if (vErr) {
+    return { ok: true, data: { visitProfiles: {} } }
+  }
+
+  const profileIds = Array.from(
+    new Set(
+      (visitsData ?? [])
+        .map((v) => (v as { patient_profile_id?: string | null }).patient_profile_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  )
+
+  if (profileIds.length === 0) {
+    return { ok: true, data: { visitProfiles: {} } }
+  }
+
+  const { data: profilesData, error: pErr } = await admin
+    .from('patient_profiles')
+    .select('id, patient_code, full_name, date_of_birth')
+    .eq('facility_id', auth.staff.facilityId)
+    .in('id', profileIds)
+
+  if (pErr || !profilesData) {
+    return { ok: true, data: { visitProfiles: {} } }
+  }
+
+  const byId = new Map(
+    (profilesData as Pick<DbPatientProfile, 'id' | 'patient_code' | 'full_name' | 'date_of_birth'>[]).map((p) => [
+      p.id,
+      p,
+    ]),
+  )
+
+  const visitProfiles: Record<string, { patientCode: string; fullName: string; dateOfBirth: string }> = {}
+  for (const v of visitsData ?? []) {
+    const row = v as { token_id: string; patient_profile_id?: string | null }
+    if (!row.patient_profile_id) continue
+    const prof = byId.get(row.patient_profile_id)
+    if (prof) {
+      visitProfiles[row.token_id] = {
+        patientCode: prof.patient_code,
+        fullName: prof.full_name,
+        dateOfBirth: prof.date_of_birth,
+      }
+    }
+  }
+
+  return { ok: true, data: { visitProfiles } }
+}
+
+/**
+ * Staff-only: verifies an existing Patient ID + DOB in the staff's facility
+ * so a returning person can re-enrol their temporary face template after a refresh.
+ */
+export async function verifyAndRelinkProfileAction(params: {
+  patientCode: string
+  dateOfBirth: string
+  staffVerifiedInPerson: boolean
+}): Promise<
+  ActionResult<{
+    patientProfileId: string
+    patientCode: string
+    fullName: string
+    activeTokenId: string | null
+  }>
+> {
+  const auth = await requireStaffRole(['registration_staff', 'counter_staff', 'administrator'])
+  if (!auth.ok) return { ok: false, error: auth.error }
+
+  if (!params.staffVerifiedInPerson) {
+    return {
+      ok: false,
+      error: 'Confirm in-person staff verification first (Patient ID + DOB is a lookup aid only).',
+    }
+  }
+
+  const admin = getSupabaseAdmin()
+  if (!admin) return { ok: false, error: 'SUPABASE_NOT_CONFIGURED' }
+
+  const cleanCode = params.patientCode.trim().toUpperCase()
+  const cleanDob = params.dateOfBirth.trim()
+  if (!cleanCode || !/^\d{4}-\d{2}-\d{2}$/.test(cleanDob)) {
+    return { ok: false, error: 'Enter a valid Patient ID (e.g. PT-8K4M2Q) and Date of Birth.' }
+  }
+
+  const { data: profileData, error: profErr } = await admin
+    .from('patient_profiles')
+    .select('*')
+    .eq('facility_id', auth.staff.facilityId)
+    .eq('patient_code', cleanCode)
+    .eq('date_of_birth', cleanDob)
+    .single()
+
+  if (profErr || !profileData) {
+    return { ok: false, error: 'No matching patient profile found for that Patient ID and Date of Birth.' }
+  }
+
+  const profile = profileData as DbPatientProfile
+  const { data: activeVisits } = await admin
+    .from('visits')
+    .select('token_id')
+    .eq('patient_profile_id', profile.id)
+    .in('status', ['Registered', 'Waiting', 'Called', 'In Service', 'Skipped'])
+    .order('created_at', { ascending: false })
+    .limit(1)
+
+  const activeTokenId =
+    activeVisits && activeVisits.length > 0 ? (activeVisits[0] as { token_id: string }).token_id : null
+
+  await logAudit(
+    admin,
+    auth.staff.facilityId,
+    auth.staff.displayName,
+    'Profile Re-linked',
+    `Verified ${profile.patient_code} for temporary kiosk face re-enrolment`,
+    'info',
+  )
+
+  return {
+    ok: true,
+    notice: `Verified ${profile.patient_code} (${profile.full_name}). Ready for temporary face re-enrolment.`,
+    data: {
+      patientProfileId: profile.id,
+      patientCode: profile.patient_code,
+      fullName: profile.full_name,
+      activeTokenId,
+    },
+  }
 }

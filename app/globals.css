@@ -4131,3 +4131,179 @@ button.cf-staff-kpi:hover {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ============================================================================
+   Experimental Face-Access Kiosk Demo
+   ============================================================================ */
+
+.cf-kiosk-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.cf-kiosk-banner-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.cf-kiosk-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cf-kiosk-notice {
+  margin: 0;
+  font-size: 13px;
+  color: var(--cf-muted);
+  line-height: 1.45;
+}
+
+.cf-kiosk-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.cf-kiosk-tabs .cf-btn {
+  min-height: 48px;
+  font-size: 15px;
+}
+
+.cf-kiosk-consent {
+  background: #f8fafc;
+  border: 1px solid var(--cf-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.cf-kiosk-consent h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.cf-kiosk-consent ul {
+  margin: 0 0 10px 18px;
+  padding: 0;
+  font-size: 13px;
+  color: var(--cf-muted);
+  line-height: 1.5;
+}
+
+.cf-kiosk-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.cf-kiosk-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cf-kiosk-fields select,
+.cf-kiosk-fields input {
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--cf-border);
+  padding: 8px 12px;
+  background: #ffffff;
+  font-size: 14px;
+}
+
+.cf-profile-inline {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--cf-muted);
+}
+
+.cf-kiosk-camera-box {
+  position: relative;
+  border-radius: 14px;
+  border: 1px solid var(--cf-border);
+  background: #0f172a;
+  color: #e2e8f0;
+  min-height: 260px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  margin-bottom: 14px;
+}
+
+.cf-kiosk-video {
+  display: none;
+  width: 100%;
+  max-height: 360px;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.cf-kiosk-video.is-visible {
+  display: block;
+}
+
+.cf-kiosk-camera-placeholder {
+  text-align: center;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.cf-kiosk-actions,
+.cf-kiosk-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cf-kiosk-actions .cf-btn,
+.cf-kiosk-result-actions .cf-btn {
+  min-height: 48px;
+  flex: 1 1 200px;
+}
+
+.cf-kiosk-result {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 20px;
+}
+
+.cf-kiosk-result-meta {
+  margin: 0;
+  font-size: 16px;
+}
+
+.cf-kiosk-result-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+@media (max-width: 767px) {
+  .cf-kiosk-tabs,
+  .cf-kiosk-fields {
+    grid-template-columns: 1fr;
+  }
+}
