@@ -29,6 +29,17 @@ export interface Counter {
   completedDurations: number[]
 }
 
+export interface Doctor {
+  id: string
+  facilityId: string
+  department: ServicePoint
+  name: string
+  specialty: string
+  availability: CounterStatus
+  assignedCounterId: string | null
+  staffProfileId: string | null
+}
+
 export interface Token {
   id: string
   code: string
@@ -48,6 +59,9 @@ export interface Token {
   familyOffsetMin: number
   completedServices: ServicePoint[]
   confirmedNextService: ServicePoint | null
+  preferredDoctorId?: string | null
+  assignedDoctorId?: string | null
+  reassignmentRequestedTo?: string | null
 }
 
 export interface AuditEntry {
@@ -92,6 +106,7 @@ export interface SimulationResult {
 export interface CareFlowState {
   tokens: Token[]
   counters: Counter[]
+  doctors?: Doctor[]
   audit: AuditEntry[]
   selectedTokenId: string
   activeSeed: SeedName | 'Custom'

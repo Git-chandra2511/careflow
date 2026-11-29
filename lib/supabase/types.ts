@@ -19,6 +19,19 @@ export type DbPriorityTier = 'Normal' | 'Senior / Assisted' | 'Staff-flagged urg
 
 export type DbStaffRole = 'registration_staff' | 'counter_staff' | 'administrator'
 
+export interface DbDoctor {
+  id: string
+  facility_id: string
+  department_name: string
+  name: string
+  specialty: string
+  availability: DbCounterStatus
+  assigned_counter_id: string | null
+  staff_profile_id: string | null
+  created_at: string
+  updated_at: string
+}
+
 export interface DbVisit {
   id: string
   facility_id: string
@@ -41,6 +54,9 @@ export interface DbVisit {
   completed_departments: string[]
   confirmed_next_department: string | null
   idempotency_key: string | null
+  preferred_doctor_id?: string | null
+  assigned_doctor_id?: string | null
+  reassignment_requested_to?: string | null
 }
 
 export interface DbCounter {

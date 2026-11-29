@@ -1,9 +1,11 @@
 'use server'
 
+import { cookies, headers } from 'next/headers'
 import {
   SERVICES,
   buildSeedState,
   getFamilySyncConflict,
+  isConsultationService,
   isValidTransition,
   runCounterfactualSimulation,
   sortServiceQueue,
@@ -20,7 +22,7 @@ import type {
 import { dbCounterToCounter, dbVisitToToken } from '@/lib/supabase/adapters'
 import { getSupabaseAdmin } from '@/lib/supabase/admin'
 import { getSupabaseServerClient } from '@/lib/supabase/server'
-import type { DbCounter, DbStaffRole, DbVisit } from '@/lib/supabase/types'
+import type { DbCounter, DbDoctor, DbStaffRole, DbVisit } from '@/lib/supabase/types'
 
 const DEFAULT_FACILITY_ID = '00000000-0000-0000-0000-000000000001'
 
@@ -138,8 +140,9 @@ export async function registerVisitAction(params: {
   priority: PriorityTier
   group: string
   idempotencyKey: string
+  preferredDoctorId?: string | null
 }): Promise<ActionResult<{ token: Token }>> {
-  const auth = await requireStaffRole(['registration_staff', 'administrator'])
+  const auth = await requireStaffRole(['registration_staff', 'counter_staff', 'administrator'])
   if (!auth.ok) return { ok: false, error: auth.error }
 
   const admin = getSupabaseAdmin()
@@ -151,6 +154,36 @@ export async function registerVisitAction(params: {
       ok: false,
       error: 'Family-Sync Group ID must be 3–12 alphanumeric characters (e.g. FAM-08).',
     }
+  }
+
+  const facilityId = await ensureFacility(admin, auth.staff.facilityId)
+
+  // Validate doctor preference if consultation department and specific doctor selected
+  let preferredDoctorId: string | null = null
+  let doctorLabel = ''
+  if (isConsultationService(params.service) && params.preferredDoctorId) {
+    const { data: docData } = await admin
+      .from('doctors')
+      .select('*')
+      .eq('id', params.preferredDoctorId)
+      .eq('facility_id', facilityId)
+      .maybeSingle()
+
+    const doc = docData as DbDoctor | null
+    if (!doc) {
+      return { ok: false, error: 'Selected doctor was not found in this facility.' }
+    }
+    if (doc.department_name !== params.service) {
+      return { ok: false, error: `${doc.name} does not belong to ${params.service}.` }
+    }
+    if (doc.availability === 'Unavailable') {
+      return {
+        ok: false,
+        error: `${doc.name} is currently Unavailable and cannot be selected. Choose another doctor or "Any available doctor".`,
+      }
+    }
+    preferredDoctorId = doc.id
+    doctorLabel = ` · Doctor: ${doc.name}`
   }
 
   const { data: existing } = await admin
@@ -166,8 +199,6 @@ export async function registerVisitAction(params: {
       data: { token: dbVisitToToken(existing as DbVisit) },
     }
   }
-
-  const facilityId = await ensureFacility(admin, auth.staff.facilityId)
 
   const { data: tokenIdData, error: tidErr } = await admin.rpc('generate_token_id')
   const { data: passcodeData, error: pcErr } = await admin.rpc('generate_passcode')
@@ -205,6 +236,7 @@ export async function registerVisitAction(params: {
       status: 'Waiting',
       family_offset_min: familyOffsetMin,
       idempotency_key: params.idempotencyKey,
+      preferred_doctor_id: preferredDoctorId,
     })
     .select('*')
     .single()
@@ -225,7 +257,7 @@ export async function registerVisitAction(params: {
     from_status: null,
     to_status: 'Waiting',
     actor_id: auth.staff.userId,
-    detail: `Registered at ${params.service} (${params.priority})`,
+    detail: `Registered at ${params.service} (${params.priority})${doctorLabel}`,
   })
 
   await logAudit(
@@ -233,7 +265,7 @@ export async function registerVisitAction(params: {
     facilityId,
     auth.staff.displayName,
     'Registered',
-    `${tokenId} (${passcode}) registered for ${params.service} · ${params.priority}${cleanGroup ? ` · Group ${cleanGroup}` : ''}`,
+    `${tokenId} (${passcode}) registered for ${params.service} · ${params.priority}${doctorLabel}${cleanGroup ? ` · Group ${cleanGroup}` : ''}`,
     'info',
   )
 
@@ -253,8 +285,9 @@ export async function transitionTokenAction(params: {
   targetStatus: TokenStatus
   nextService?: 'Discharge' | ServicePoint
   actor?: string
+  doctorId?: string | null
 }): Promise<ActionResult<{ assignedCounterName?: string }>> {
-  const auth = await requireStaffRole(['counter_staff', 'administrator'])
+  const auth = await requireStaffRole(['registration_staff', 'counter_staff', 'administrator'])
   if (!auth.ok) return { ok: false, error: auth.error }
 
   const admin = getSupabaseAdmin()
@@ -301,6 +334,7 @@ export async function transitionTokenAction(params: {
     const { data: callData, error: callErr } = await admin.rpc('atomic_call_visit', {
       p_token_id: visit.token_id,
       p_actor_id: auth.staff.userId,
+      p_doctor_id: params.doctorId ?? null,
     })
 
     if (callErr) {
@@ -391,6 +425,9 @@ export async function transitionTokenAction(params: {
         counter_id: null,
         completed_departments: nextCompleted,
         confirmed_next_department: nextRoute,
+        preferred_doctor_id: null,
+        assigned_doctor_id: null,
+        reassignment_requested_to: null,
       })
       .eq('id', visit.id)
       .eq('status', visit.status)
@@ -509,8 +546,11 @@ export async function transitionTokenAction(params: {
   }
 }
 
-export async function callNextInServiceAction(targetService: ServicePoint): Promise<ActionResult> {
-  const auth = await requireStaffRole(['counter_staff', 'administrator'])
+export async function callNextInServiceAction(
+  targetService: ServicePoint,
+  doctorId?: string | null,
+): Promise<ActionResult> {
+  const auth = await requireStaffRole(['registration_staff', 'counter_staff', 'administrator'])
   if (!auth.ok) return { ok: false, error: auth.error }
 
   const admin = getSupabaseAdmin()
@@ -521,7 +561,7 @@ export async function callNextInServiceAction(targetService: ServicePoint): Prom
     .select('*')
     .eq('facility_id', auth.staff.facilityId)
   const allTokens = ((visitsData ?? []) as DbVisit[]).map(dbVisitToToken)
-  const queue = sortServiceQueue(allTokens, targetService)
+  const queue = sortServiceQueue(allTokens, targetService, doctorId)
   const eligible = queue.find((t) => !getFamilySyncConflict(t, allTokens))
 
   if (!eligible) {
@@ -531,6 +571,7 @@ export async function callNextInServiceAction(targetService: ServicePoint): Prom
   return transitionTokenAction({
     tokenId: eligible.id,
     targetStatus: 'Called',
+    doctorId: doctorId ?? null,
   })
 }
 
@@ -585,7 +626,7 @@ export async function overridePriorityAction(params: {
   newPriority: PriorityTier
   reason: string
 }): Promise<ActionResult> {
-  const auth = await requireStaffRole(['counter_staff', 'administrator'])
+  const auth = await requireStaffRole(['registration_staff', 'counter_staff', 'administrator'])
   if (!auth.ok) return { ok: false, error: auth.error }
 
   const admin = getSupabaseAdmin()
@@ -623,7 +664,7 @@ export async function cycleCounterStatusAction(params: {
   counterId: string
   nextStatus: CounterStatus
 }): Promise<ActionResult> {
-  const auth = await requireStaffRole(['counter_staff', 'administrator'])
+  const auth = await requireStaffRole(['registration_staff', 'counter_staff', 'administrator'])
   if (!auth.ok) return { ok: false, error: auth.error }
 
   const admin = getSupabaseAdmin()
@@ -912,6 +953,9 @@ export async function lookupByPasscodeAction(query: string): Promise<ActionResul
     counter_id: string | null
     completed_departments: string[]
     confirmed_next_department: string | null
+    preferred_doctor_id?: string | null
+    assigned_doctor_id?: string | null
+    reassignment_requested_to?: string | null
   }
 
   return {
@@ -936,7 +980,433 @@ export async function lookupByPasscodeAction(query: string): Promise<ActionResul
         familyOffsetMin: 0,
         completedServices: (r.completed_departments ?? []) as ServicePoint[],
         confirmedNextService: (r.confirmed_next_department ?? null) as ServicePoint | null,
+        preferredDoctorId: r.preferred_doctor_id ?? null,
+        assignedDoctorId: r.assigned_doctor_id ?? null,
+        reassignmentRequestedTo: r.reassignment_requested_to ?? null,
       },
     },
   }
+}
+
+/**
+ * Staff/Admin offers reassignment to another Active doctor in the same department when
+ * the patient's selected doctor becomes Unavailable. Never silently switches doctors.
+ */
+export async function offerDoctorReassignmentAction(params: {
+  tokenId: string
+  targetDoctorId: string
+}): Promise<ActionResult> {
+  const auth = await requireStaffRole(['registration_staff', 'counter_staff', 'administrator'])
+  if (!auth.ok) return { ok: false, error: auth.error }
+
+  const admin = getSupabaseAdmin()
+  if (!admin) return { ok: false, error: 'SUPABASE_NOT_CONFIGURED' }
+
+  const [{ data: visitData }, { data: docData }] = await Promise.all([
+    admin
+      .from('visits')
+      .select('*')
+      .eq('token_id', params.tokenId)
+      .eq('facility_id', auth.staff.facilityId)
+      .single(),
+    admin
+      .from('doctors')
+      .select('*')
+      .eq('id', params.targetDoctorId)
+      .eq('facility_id', auth.staff.facilityId)
+      .single(),
+  ])
+
+  const visit = visitData as DbVisit | null
+  const doc = docData as DbDoctor | null
+  if (!visit || !doc) return { ok: false, error: 'Visit or target doctor not found in facility.' }
+  if (doc.department_name !== visit.department_name) {
+    return { ok: false, error: `${doc.name} is not in ${visit.department_name}.` }
+  }
+  if (doc.availability !== 'Active') {
+    return { ok: false, error: `${doc.name} is currently ${doc.availability}.` }
+  }
+
+  await admin
+    .from('visits')
+    .update({ reassignment_requested_to: doc.id, updated_at: new Date().toISOString() })
+    .eq('id', visit.id)
+
+  await logAudit(
+    admin,
+    visit.facility_id,
+    auth.staff.displayName,
+    'Reassignment Offered',
+    `Offered ${visit.token_id} reassignment to ${doc.name} (awaiting patient agreement)`,
+    'warn',
+  )
+
+  return { ok: true, notice: `Reassignment offer to ${doc.name} sent to ${visit.token_id}.` }
+}
+
+/**
+ * Patient explicitly accepts or declines a doctor reassignment offer.
+ */
+export async function respondDoctorReassignmentAction(params: {
+  tokenId: string
+  accept: boolean
+}): Promise<ActionResult> {
+  const admin = getSupabaseAdmin()
+  if (!admin) return { ok: false, error: 'SUPABASE_NOT_CONFIGURED' }
+
+  const { data: visitData } = await admin
+    .from('visits')
+    .select('*')
+    .eq('token_id', params.tokenId)
+    .single()
+
+  const visit = visitData as DbVisit | null
+  if (!visit || !visit.reassignment_requested_to) {
+    return { ok: false, error: 'No pending doctor reassignment offer.' }
+  }
+
+  const { data: docData } = await admin
+    .from('doctors')
+    .select('id, name')
+    .eq('id', visit.reassignment_requested_to)
+    .maybeSingle()
+  const docName = (docData as { name?: string } | null)?.name ?? 'another doctor'
+
+  await admin
+    .from('visits')
+    .update({
+      preferred_doctor_id: params.accept ? visit.reassignment_requested_to : visit.preferred_doctor_id,
+      reassignment_requested_to: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', visit.id)
+
+  await logAudit(
+    admin,
+    visit.facility_id,
+    visit.token_id,
+    params.accept ? 'Reassignment Accepted' : 'Reassignment Declined',
+    params.accept
+      ? `${visit.token_id} agreed to transfer to ${docName}`
+      : `${visit.token_id} chose to keep waiting for original doctor`,
+    'info',
+  )
+
+  return {
+    ok: true,
+    notice: params.accept
+      ? `Reassigned to ${docName}. Queue estimate updated.`
+      : 'Kept your original doctor preference.',
+  }
+}
+
+/**
+ * Admin: Add or update a doctor profile and room/counter assignment.
+ */
+export async function upsertDoctorAction(params: {
+  id?: string
+  name: string
+  specialty: string
+  department: ServicePoint
+  assignedCounterId: string | null
+  availability: CounterStatus
+}): Promise<ActionResult> {
+  const auth = await requireStaffRole(['administrator'])
+  if (!auth.ok) return { ok: false, error: auth.error }
+
+  const admin = getSupabaseAdmin()
+  if (!admin) return { ok: false, error: 'SUPABASE_NOT_CONFIGURED' }
+  if (!params.name.trim()) return { ok: false, error: 'Doctor name is required.' }
+
+  const payload = {
+    facility_id: auth.staff.facilityId,
+    department_name: params.department,
+    name: params.name.trim(),
+    specialty: params.specialty.trim() || 'General Medicine',
+    assigned_counter_id: params.assignedCounterId || null,
+    availability: params.availability,
+    updated_at: new Date().toISOString(),
+  }
+
+  if (params.id) {
+    const { error } = await admin
+      .from('doctors')
+      .update(payload)
+      .eq('id', params.id)
+      .eq('facility_id', auth.staff.facilityId)
+    if (error) return { ok: false, error: error.message }
+  } else {
+    const { error } = await admin.from('doctors').insert(payload)
+    if (error) return { ok: false, error: error.message }
+  }
+
+  await logAudit(
+    admin,
+    auth.staff.facilityId,
+    auth.staff.displayName,
+    params.id ? 'Doctor Updated' : 'Doctor Added',
+    `${payload.name} (${payload.department_name}) · ${payload.availability}${payload.assigned_counter_id ? ` · ${payload.assigned_counter_id}` : ''}`,
+    'info',
+  )
+
+  return { ok: true, notice: `Saved ${payload.name}.` }
+}
+
+/**
+ * Staff/Admin: Toggle doctor availability (Active / Paused / Unavailable).
+ */
+export async function updateDoctorAvailabilityAction(params: {
+  doctorId: string
+  availability: CounterStatus
+}): Promise<ActionResult> {
+  const auth = await requireStaffRole(['registration_staff', 'counter_staff', 'administrator'])
+  if (!auth.ok) return { ok: false, error: auth.error }
+
+  const admin = getSupabaseAdmin()
+  if (!admin) return { ok: false, error: 'SUPABASE_NOT_CONFIGURED' }
+
+  const { data: docData } = await admin
+    .from('doctors')
+    .select('*')
+    .eq('id', params.doctorId)
+    .eq('facility_id', auth.staff.facilityId)
+    .single()
+
+  const doc = docData as DbDoctor | null
+  if (!doc) return { ok: false, error: 'Doctor not found in your facility.' }
+
+  await admin
+    .from('doctors')
+    .update({ availability: params.availability, updated_at: new Date().toISOString() })
+    .eq('id', doc.id)
+
+  await logAudit(
+    admin,
+    auth.staff.facilityId,
+    auth.staff.displayName,
+    'Doctor Availability',
+    `${doc.name} set to ${params.availability}`,
+    params.availability === 'Unavailable' ? 'alert' : params.availability === 'Paused' ? 'warn' : 'info',
+  )
+
+  return { ok: true, notice: `${doc.name} is now ${params.availability}.` }
+}
+
+// ============================================================
+// PORTAL AUTH & PATIENT PASS-CODE ACCESS (Rate-Limited)
+// ============================================================
+const patientLookupAttempts = new Map<string, { count: number; resetAt: number }>()
+const PATIENT_COOKIE_NAME = 'careflow_patient_visit'
+
+/**
+ * Verifies the signed-in Supabase user's role and facility on the server
+ * before routing to Staff or Admin workspaces.
+ */
+export async function verifyPortalRoleAction(
+  portal: 'staff' | 'admin',
+): Promise<ActionResult<{ role: DbStaffRole; facilityId: string; redirectTo: string }>> {
+  const supabase = await getSupabaseServerClient()
+  if (!supabase) return { ok: false, error: 'SUPABASE_NOT_CONFIGURED' }
+
+  const {
+    data: { user },
+    error: userErr,
+  } = await supabase.auth.getUser()
+
+  if (userErr || !user) {
+    return { ok: false, error: 'Authentication failed. Please check your email and password.' }
+  }
+
+  const admin = getSupabaseAdmin()
+  if (!admin) return { ok: false, error: 'SUPABASE_NOT_CONFIGURED' }
+
+  const { data: profile } = await admin
+    .from('staff_profiles')
+    .select('id, role, facility_id')
+    .eq('id', user.id)
+    .maybeSingle()
+
+  const row = profile as { id: string; role: DbStaffRole; facility_id?: string } | null
+  if (!row || !row.facility_id) {
+    await supabase.auth.signOut()
+    return { ok: false, error: 'Access denied: no authorized facility profile assigned.' }
+  }
+
+  if (portal === 'admin' && row.role !== 'administrator') {
+    await supabase.auth.signOut()
+    return { ok: false, error: 'Access denied: administrator role is required for Admin Login.' }
+  }
+
+  const redirectTo =
+    row.role === 'administrator'
+      ? portal === 'admin'
+        ? '/?view=admin'
+        : '/?view=staff'
+      : row.role === 'registration_staff'
+        ? '/?view=desk'
+        : '/?view=staff'
+
+  return {
+    ok: true,
+    data: { role: row.role, facilityId: row.facility_id, redirectTo },
+  }
+}
+
+/**
+ * Rate-limited server-side Patient Pass-Code verification.
+ * Returns only that single patient's non-PII visit state and sets an HTTP-only visit cookie.
+ */
+export async function accessPatientTokenAction(
+  passcodeInput: string,
+): Promise<ActionResult<{ token: Token }>> {
+  const admin = getSupabaseAdmin()
+  if (!admin) return { ok: false, error: 'SUPABASE_NOT_CONFIGURED' }
+
+  const hdrs = await headers()
+  const clientKey = hdrs.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local-client'
+  const now = Date.now()
+  const entry = patientLookupAttempts.get(clientKey)
+
+  if (entry && entry.resetAt > now && entry.count >= 5) {
+    return {
+      ok: false,
+      error: 'Too many failed attempts. Please wait 1 minute or ask the registration desk for help.',
+    }
+  }
+
+  const clean = passcodeInput.trim().toUpperCase()
+  if (!clean || clean.length < 4) {
+    return {
+      ok: false,
+      error: 'Invalid or expired visit code. Please check your slip or ask the registration desk.',
+    }
+  }
+
+  const res = await lookupByPasscodeAction(clean)
+  const token = res.data?.token ?? null
+
+  // Reject missing or terminal visits older than 24h
+  const isExpired =
+    token &&
+    ['Completed', 'Cancelled', 'No-Show'].includes(token.status) &&
+    now - token.updated > 24 * 60 * 60 * 1000
+
+  if (!token || isExpired) {
+    const nextCount = entry && entry.resetAt > now ? entry.count + 1 : 1
+    patientLookupAttempts.set(clientKey, { count: nextCount, resetAt: now + 60_000 })
+    return {
+      ok: false,
+      error: 'Invalid or expired visit code. Please check your slip or ask the registration desk.',
+    }
+  }
+
+  patientLookupAttempts.delete(clientKey)
+
+  const cookieStore = await cookies()
+  cookieStore.set(PATIENT_COOKIE_NAME, token.id, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 60 * 60 * 12,
+  })
+
+  return { ok: true, data: { token } }
+}
+
+/**
+ * Clears the HTTP-only patient visit cookie on exit.
+ */
+export async function exitPatientAccessAction(): Promise<ActionResult> {
+  try {
+    const cookieStore = await cookies()
+    cookieStore.delete(PATIENT_COOKIE_NAME)
+  } catch {
+    // ignore
+  }
+  return { ok: true }
+}
+
+/**
+ * Self-service kiosk check-in for newly arrived patients without a token yet.
+ * Priority is strictly hardcoded to 'Normal' server-side (patients never assign clinical priority).
+ */
+export async function selfCheckInPatientAction(params: {
+  service: ServicePoint
+  preferredDoctorId?: string | null
+}): Promise<ActionResult<{ token: Token }>> {
+  const admin = getSupabaseAdmin()
+  if (!admin) return { ok: false, error: 'SUPABASE_NOT_CONFIGURED' }
+
+  const facilityId = await ensureFacility(admin, DEFAULT_FACILITY_ID)
+
+  let preferredDoctorId: string | null = null
+  let doctorLabel = ''
+  if (isConsultationService(params.service) && params.preferredDoctorId) {
+    const { data: docData } = await admin
+      .from('doctors')
+      .select('*')
+      .eq('id', params.preferredDoctorId)
+      .eq('facility_id', facilityId)
+      .maybeSingle()
+    const doc = docData as DbDoctor | null
+    if (!doc || doc.department_name !== params.service || doc.availability === 'Unavailable') {
+      return { ok: false, error: 'Selected doctor is unavailable. Please choose another or "Any available doctor".' }
+    }
+    preferredDoctorId = doc.id
+    doctorLabel = ` · Doctor: ${doc.name}`
+  }
+
+  const { data: tokenIdData, error: tidErr } = await admin.rpc('generate_token_id')
+  const { data: passcodeData, error: pcErr } = await admin.rpc('generate_passcode')
+  if (tidErr || pcErr || !tokenIdData || !passcodeData) {
+    return { ok: false, error: tidErr?.message ?? pcErr?.message ?? 'Failed to generate token.' }
+  }
+
+  const tokenId = tokenIdData as string
+  const passcode = passcodeData as string
+
+  const { data: inserted, error: insErr } = await admin
+    .from('visits')
+    .insert({
+      facility_id: facilityId,
+      token_id: tokenId,
+      passcode,
+      department_name: params.service,
+      priority: 'Normal',
+      family_group: '',
+      status: 'Waiting',
+      family_offset_min: 0,
+      preferred_doctor_id: preferredDoctorId,
+    })
+    .select('*')
+    .single()
+
+  if (insErr || !inserted) {
+    return { ok: false, error: insErr?.message ?? 'Check-in failed.' }
+  }
+
+  const visitRow = inserted as DbVisit
+  await admin.from('queue_entries').insert({
+    visit_id: visitRow.id,
+    department_name: params.service,
+  })
+
+  await logAudit(
+    admin,
+    facilityId,
+    'Patient Kiosk',
+    'Self Check-In',
+    `${tokenId} (${passcode}) checked in for ${params.service} · Normal${doctorLabel}`,
+    'info',
+  )
+
+  const cookieStore = await cookies()
+  cookieStore.set(PATIENT_COOKIE_NAME, tokenId, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 60 * 60 * 12,
+  })
+
+  return { ok: true, data: { token: dbVisitToToken(visitRow) } }
 }

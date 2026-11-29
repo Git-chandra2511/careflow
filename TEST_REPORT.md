@@ -123,10 +123,10 @@ Executed via `node --experimental-strip-types verify-engine.mts` and `pnpm exec 
 Executed against the live development Supabase project (`verify-supabase-live.mts`, exit code 0):
 
 1. **Schema, Grants & Initial Seed:** Verified `Northstar Medical Center`, 8 counters, and `Normal Flow` visits (`OPD-104`–`OPD-109`) in PostgreSQL. Fixed fresh-project `42501` permissions by adding explicit `GRANT` statements to `001_initial_schema.sql`.
-2. **Staff Accounts & Roles:** Created and verified 3 synthetic test accounts in `auth.users` and `staff_profiles`:
-   - `reg@careflow.test` (`registration_staff`)
-   - `staff@careflow.test` (`counter_staff`)
-   - `admin@careflow.test` (`administrator`)
+  2. **Staff Accounts & Roles:** Created and verified 3 synthetic test accounts in `auth.users` and `staff_profiles`:
+    - `reg@careflow.test` (`registration_staff`)
+    - `staff@careflow.test` (`counter_staff`)
+    - `admin@careflow.test` (`administrator`)
 3. **Authorization & Privacy (RLS):** Confirmed `anon` key receives `0` rows from `visits` and `audit_log`, and `anon` `INSERT` into `visits` is rejected by RLS. Confirmed `public_queue_snapshot` exposes zero `passcode` or `family_group` columns, and `lookup_visit_by_passcode('CF-892K')` safely returns `OPD-104`.
 4. **Realtime Multi-Session Sync:** Independent `anonB` client subscribed to `public_queue_snapshot` and `counters` received both `counterUpdate=true` and `INSERT` for `OPD-111` (`CF-ZQ4C`) without polling or `localStorage`.
 5. **Duplicate & Concurrency Protection:** Duplicate `idempotency_key` registration was rejected; two simultaneous `atomic_call_visit` calls on `OPD-111` serialized cleanly (1 succeeded, 1 blocked with concurrency conflict).

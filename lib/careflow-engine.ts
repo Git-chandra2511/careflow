@@ -3,6 +3,7 @@ import type {
   CareFlowState,
   Counter,
   CounterStatus,
+  Doctor,
   PriorityTier,
   SeedName,
   ServicePoint,
@@ -19,6 +20,12 @@ export const SERVICES: ServicePoint[] = [
   'Diagnostics',
   'Pharmacy',
 ]
+
+export const CONSULTATION_SERVICES: ServicePoint[] = ['General Consultation']
+
+export function isConsultationService(service: ServicePoint): boolean {
+  return CONSULTATION_SERVICES.includes(service)
+}
 
 export const PRIORITY_WEIGHT: Record<PriorityTier, number> = {
   'Staff-flagged urgent': 3,
@@ -60,9 +67,20 @@ export function timeAgoLabel(ts: number, now = Date.now()): string {
  * 2. Grace-window recalled tokens (graceRemaining !== null) get priority within their tier
  * 3. FIFO by created timestamp + any Family-Sync non-overlap offset
  */
-export function sortServiceQueue(tokens: Token[], service: ServicePoint): Token[] {
+export function sortServiceQueue(
+  tokens: Token[],
+  service: ServicePoint,
+  doctorFilterId?: string | null,
+): Token[] {
   return tokens
-    .filter((t) => t.service === service && (t.status === 'Waiting' || t.status === 'Registered'))
+    .filter((t) => {
+      if (t.service !== service || (t.status !== 'Waiting' && t.status !== 'Registered')) return false
+      if (doctorFilterId) {
+        // Specific doctor sees their assigned patients + eligible shared ("Any available doctor") queue
+        return t.preferredDoctorId === doctorFilterId || !t.preferredDoctorId
+      }
+      return true
+    })
     .slice()
     .sort((a, b) => {
       const pDiff = PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority]
@@ -109,6 +127,7 @@ export function estimateWaitForToken(
   allTokens: Token[],
   counters: Counter[],
   now = Date.now(),
+  doctors: Doctor[] = [],
 ): WaitEstimate {
   const serviceCounters = counters.filter((c) => c.service === token.service)
   const activeCounters = serviceCounters.filter((c) => c.status === 'Active').length
@@ -116,7 +135,7 @@ export function estimateWaitForToken(
 
   const queue = sortServiceQueue(allTokens, token.service)
   const idx = queue.findIndex((t) => t.id === token.id)
-  const patientsAhead = idx >= 0 ? idx : 0
+  let patientsAhead = idx >= 0 ? idx : 0
 
   if (token.status === 'Called' || token.status === 'In Service') {
     return {
@@ -143,6 +162,72 @@ export function estimateWaitForToken(
       activeCounters,
       avgDuration: 0,
       lastUpdated: token.updated,
+    }
+  }
+
+  if (token.status === 'Skipped') {
+    const avgD = completedSamples.length ? average(completedSamples) : 10
+    const graceLabel =
+      token.graceRemaining !== null ? `${token.graceRemaining} slot(s) left` : 'recall pending'
+    return {
+      minMins: 10,
+      maxMins: 25,
+      pointMins: 15,
+      label: `Skipped — Recall within grace (${graceLabel})`,
+      insufficientData: completedSamples.length < 2,
+      patientsAhead: queue.length,
+      activeCounters,
+      avgDuration: Math.round(avgD * 10) / 10,
+      lastUpdated: token.updated,
+    }
+  }
+
+  // Adapt consultation wait estimate when a specific doctor is chosen vs shared queue (no double-counting)
+  let effectiveCounters = activeCounters
+  if (isConsultationService(token.service) && doctors.length > 0) {
+    const deptDoctors = doctors.filter((d) => d.department === token.service)
+    const activeDoctors = deptDoctors.filter((d) => d.availability === 'Active')
+    if (token.preferredDoctorId) {
+      const prefDoc = deptDoctors.find((d) => d.id === token.preferredDoctorId)
+      if (prefDoc && prefDoc.availability !== 'Active') {
+        const avgD = completedSamples.length ? average(completedSamples) : 10
+        return {
+          minMins: 25,
+          maxMins: 45,
+          pointMins: 35,
+          label: `Selected doctor ${prefDoc.availability.toLowerCase()}`,
+          insufficientData: completedSamples.length < 2,
+          patientsAhead,
+          activeCounters: 0,
+          avgDuration: Math.round(avgD * 10) / 10,
+          lastUpdated: token.updated,
+        }
+      }
+      const docQueue = queue.filter(
+        (t) => t.preferredDoctorId === token.preferredDoctorId || !t.preferredDoctorId,
+      )
+      const docIdx = docQueue.findIndex((t) => t.id === token.id)
+      const aheadList = docIdx >= 0 ? docQueue.slice(0, docIdx) : []
+      const directAhead = aheadList.filter((t) => t.preferredDoctorId === token.preferredDoctorId).length
+      const sharedAhead = aheadList.filter((t) => !t.preferredDoctorId).length
+      const shareDivisor = Math.max(1, activeDoctors.length)
+      patientsAhead = Math.round(directAhead + sharedAhead / shareDivisor)
+      effectiveCounters = 1
+    } else if (activeDoctors.length > 0) {
+      effectiveCounters = Math.min(activeCounters, activeDoctors.length) || activeCounters
+    } else if (activeDoctors.length === 0) {
+      const avgD = completedSamples.length ? average(completedSamples) : 10
+      return {
+        minMins: 25,
+        maxMins: 45,
+        pointMins: 35,
+        label: '25–45 mins (No active doctor)',
+        insufficientData: completedSamples.length < 2,
+        patientsAhead,
+        activeCounters: 0,
+        avgDuration: Math.round(avgD * 10) / 10,
+        lastUpdated: token.updated,
+      }
     }
   }
 
@@ -177,7 +262,7 @@ export function estimateWaitForToken(
   }
 
   const positionFactor = patientsAhead + 1
-  const pointMins = (positionFactor * avgDuration) / activeCounters
+  const pointMins = (positionFactor * avgDuration) / Math.max(1, effectiveCounters)
   const rawMin = pointMins * 0.8
   const rawMax = pointMins * 1.2
   const minMins = Math.max(0, Math.round(rawMin / 5) * 5)
@@ -194,6 +279,108 @@ export function estimateWaitForToken(
     avgDuration: Math.round(avgDuration * 10) / 10,
     lastUpdated: token.updated,
   }
+}
+
+export const DEMO_DOCTORS: Doctor[] = [
+  {
+    id: '10000000-0000-0000-0000-000000000101',
+    facilityId: '00000000-0000-0000-0000-000000000001',
+    department: 'General Consultation',
+    name: 'Dr. Divyanshi Sharma (Demo)',
+    specialty: 'General Medicine',
+    availability: 'Active',
+    assignedCounterId: 'CON-1',
+    staffProfileId: null,
+  },
+  {
+    id: '10000000-0000-0000-0000-000000000102',
+    facilityId: '00000000-0000-0000-0000-000000000001',
+    department: 'General Consultation',
+    name: 'Dr. Vikram Rao (Demo)',
+    specialty: 'Internal Medicine',
+    availability: 'Active',
+    assignedCounterId: 'CON-2',
+    staffProfileId: null,
+  },
+  {
+    id: '10000000-0000-0000-0000-000000000103',
+    facilityId: '00000000-0000-0000-0000-000000000001',
+    department: 'General Consultation',
+    name: 'Dr. Meera Sen (Demo)',
+    specialty: 'Family Practice',
+    availability: 'Unavailable',
+    assignedCounterId: null,
+    staffProfileId: null,
+  },
+]
+
+export function estimateWaitForDoctor(
+  doctor: Doctor | null,
+  department: ServicePoint,
+  allTokens: Token[],
+  counters: Counter[],
+  doctors: Doctor[],
+): { label: string; insufficientData: boolean; queueCount: number } {
+  const deptCounters = counters.filter((c) => c.service === department)
+  const completedSamples = deptCounters.flatMap((c) => c.completedDurations)
+  const queue = sortServiceQueue(allTokens, department)
+
+  if (doctor && doctor.availability !== 'Active') {
+    return {
+      label: `Unavailable (${doctor.availability})`,
+      insufficientData: false,
+      queueCount: queue.filter((t) => t.preferredDoctorId === doctor.id).length,
+    }
+  }
+
+  const activeDoctors = doctors.filter((d) => d.department === department && d.availability === 'Active')
+  const activeCounters = deptCounters.filter((c) => c.status === 'Active').length
+
+  if (completedSamples.length < 2) {
+    const qCount = doctor
+      ? queue.filter((t) => t.preferredDoctorId === doctor.id).length
+      : queue.filter((t) => !t.preferredDoctorId).length
+    return { label: 'Insufficient data (20–40 mins)', insufficientData: true, queueCount: qCount }
+  }
+
+  const avgDur = average(completedSamples)
+  if (activeCounters === 0) {
+    return {
+      label: 'No active counters',
+      insufficientData: false,
+      queueCount: doctor
+        ? queue.filter((t) => t.preferredDoctorId === doctor.id).length
+        : queue.filter((t) => !t.preferredDoctorId).length,
+    }
+  }
+
+  if (!doctor) {
+    if (isConsultationService(department) && doctors.length > 0 && activeDoctors.length === 0) {
+      return {
+        label: 'No active doctors',
+        insufficientData: false,
+        queueCount: queue.filter((t) => !t.preferredDoctorId).length,
+      }
+    }
+    // "Any available doctor" — shared queue + total active capacity
+    const denom = Math.max(
+      1,
+      activeDoctors.length > 0 ? Math.min(activeCounters, activeDoctors.length) : activeCounters,
+    )
+    const point = ((queue.length + 1) * avgDur) / denom
+    const minM = Math.max(5, Math.round((point * 0.8) / 5) * 5)
+    const maxM = Math.max(minM + 5, Math.round((point * 1.2) / 5) * 5)
+    return { label: `${minM}–${maxM} mins`, insufficientData: false, queueCount: queue.filter((t) => !t.preferredDoctorId).length }
+  }
+
+  const direct = queue.filter((t) => t.preferredDoctorId === doctor.id).length
+  const shared = queue.filter((t) => !t.preferredDoctorId).length
+  const shareDiv = Math.max(1, activeDoctors.length)
+  const effectiveAhead = direct + shared / shareDiv
+  const point = (effectiveAhead + 1) * avgDur
+  const minM = Math.max(5, Math.round((point * 0.8) / 5) * 5)
+  const maxM = Math.max(minM + 5, Math.round((point * 1.2) / 5) * 5)
+  return { label: `${minM}–${maxM} mins`, insufficientData: false, queueCount: direct }
 }
 
 export function average(nums: number[]): number {
@@ -369,7 +556,7 @@ function simulateSchedule(
     }
 
     const counterFreeAt = new Array<number>(activeCount).fill(0)
-    const baseTime = queue[0]?.created ?? 0
+    const baseTime = Math.min(...queue.map((t) => t.created))
 
     for (const t of queue) {
       const arrivalOffset = Math.max(0, (t.created - baseTime) / 60000)
@@ -454,6 +641,7 @@ export function buildSeedState(seed: SeedName, anchorTime = Date.now()): CareFlo
     return {
       tokens,
       counters,
+      doctors: DEMO_DOCTORS,
       selectedTokenId: 'OPD-204',
       activeSeed: seed,
       lastUpdated: anchorTime,
@@ -487,6 +675,7 @@ export function buildSeedState(seed: SeedName, anchorTime = Date.now()): CareFlo
     return {
       tokens,
       counters,
+      doctors: DEMO_DOCTORS,
       selectedTokenId: 'OPD-302',
       activeSeed: seed,
       lastUpdated: anchorTime,
@@ -523,6 +712,7 @@ export function buildSeedState(seed: SeedName, anchorTime = Date.now()): CareFlo
   return {
     tokens,
     counters,
+    doctors: DEMO_DOCTORS,
     selectedTokenId: 'OPD-104',
     activeSeed: 'Normal Flow',
     lastUpdated: anchorTime,

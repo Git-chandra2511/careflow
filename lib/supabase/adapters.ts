@@ -1,8 +1,21 @@
 import { formatTimeLabel } from '@/lib/careflow-engine'
-import type { AuditEntry, Counter, ServicePoint, Token } from '@/lib/careflow-types'
-import type { DbAuditLog, DbCounter, DbVisit } from './types'
+import type { AuditEntry, Counter, Doctor, ServicePoint, Token } from '@/lib/careflow-types'
+import type { DbAuditLog, DbCounter, DbDoctor, DbVisit } from './types'
 
 const toMs = (iso: string | null): number | null => (iso ? new Date(iso).getTime() : null)
+
+export function dbDoctorToDoctor(d: DbDoctor): Doctor {
+  return {
+    id: d.id,
+    facilityId: d.facility_id,
+    department: d.department_name as ServicePoint,
+    name: d.name,
+    specialty: d.specialty,
+    availability: d.availability,
+    assignedCounterId: d.assigned_counter_id,
+    staffProfileId: d.staff_profile_id,
+  }
+}
 
 /**
  * Convert a Supabase `visits` row into the frontend `Token` model.
@@ -27,6 +40,9 @@ export function dbVisitToToken(v: DbVisit): Token {
     familyOffsetMin: v.family_offset_min,
     completedServices: (v.completed_departments ?? []) as ServicePoint[],
     confirmedNextService: (v.confirmed_next_department ?? null) as ServicePoint | null,
+    preferredDoctorId: v.preferred_doctor_id ?? null,
+    assignedDoctorId: v.assigned_doctor_id ?? null,
+    reassignmentRequestedTo: v.reassignment_requested_to ?? null,
   }
 }
 

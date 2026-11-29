@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { buildSeedState } from '@/lib/careflow-engine'
+import { DEMO_DOCTORS, buildSeedState } from '@/lib/careflow-engine'
 import {
   STORAGE_KEY,
   loadCareFlowState,
@@ -9,9 +9,14 @@ import {
   saveCareFlowState,
 } from '@/lib/careflow-store'
 import type { CareFlowState, SeedName, ServicePoint, Token } from '@/lib/careflow-types'
-import { dbAuditToAuditEntry, dbCounterToCounter, dbVisitToToken } from '@/lib/supabase/adapters'
+import {
+  dbAuditToAuditEntry,
+  dbCounterToCounter,
+  dbDoctorToDoctor,
+  dbVisitToToken,
+} from '@/lib/supabase/adapters'
 import { getSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client'
-import type { DbAuditLog, DbCounter, DbStaffRole, DbVisit } from '@/lib/supabase/types'
+import type { DbAuditLog, DbCounter, DbDoctor, DbStaffRole, DbVisit } from '@/lib/supabase/types'
 
 export interface StaffSessionInfo {
   email: string
@@ -61,11 +66,12 @@ export function useCareFlowRealtime() {
       setStaffSession(null)
     }
 
-    const [queueRes, countersRes, auditRes] = await Promise.all([
+    const [queueRes, countersRes, doctorsRes, auditRes] = await Promise.all([
       isStaff
         ? supabase.from('visits').select('*').order('created_at', { ascending: true })
         : supabase.from('public_queue_snapshot').select('*').order('created_at', { ascending: true }),
       supabase.from('counters').select('*').order('id', { ascending: true }),
+      supabase.from('doctors').select('*').order('name', { ascending: true }),
       isStaff
         ? supabase.from('audit_log').select('*').order('created_at', { ascending: false }).limit(40)
         : Promise.resolve({ data: [], error: null }),
@@ -78,6 +84,7 @@ export function useCareFlowRealtime() {
     }
 
     const counters = (countersRes.data ?? []) as DbCounter[]
+    const doctorRows = (doctorsRes.data ?? []) as DbDoctor[]
     const audits = (auditRes.data ?? []) as DbAuditLog[]
 
     let tokens: Token[]
@@ -105,6 +112,9 @@ export function useCareFlowRealtime() {
         family_offset_min: number
         completed_departments: string[]
         confirmed_next_department: string | null
+        preferred_doctor_id?: string | null
+        assigned_doctor_id?: string | null
+        reassignment_requested_to?: string | null
       }>
       for (const v of pubRows) idToTokenId.set(v.id, v.token_id)
       tokens = pubRows.map((v) => ({
@@ -126,10 +136,14 @@ export function useCareFlowRealtime() {
         familyOffsetMin: v.family_offset_min,
         completedServices: (v.completed_departments ?? []) as ServicePoint[],
         confirmedNextService: (v.confirmed_next_department ?? null) as ServicePoint | null,
+        preferredDoctorId: v.preferred_doctor_id ?? null,
+        assignedDoctorId: v.assigned_doctor_id ?? null,
+        reassignmentRequestedTo: v.reassignment_requested_to ?? null,
       }))
     }
 
     const counterModels = counters.map((c) => dbCounterToCounter(c, idToTokenId))
+    const doctorModels = doctorRows.map(dbDoctorToDoctor)
     const auditModels = audits.map(dbAuditToAuditEntry)
 
     const currentSelected = tokens.some((t) => t.id === selectedTokenIdRef.current)
@@ -139,6 +153,7 @@ export function useCareFlowRealtime() {
     setState({
       tokens,
       counters: counterModels,
+      doctors: doctorModels,
       audit: auditModels,
       selectedTokenId: currentSelected,
       activeSeed: activeSeedRef.current,
@@ -158,7 +173,7 @@ export function useCareFlowRealtime() {
 
     if (demoMode || !supabaseReady) {
       const loaded = loadCareFlowState()
-      setState(loaded)
+      setState({ ...loaded, doctors: loaded.doctors?.length ? loaded.doctors : DEMO_DOCTORS })
       setHydrated(true)
       setConnected(false)
       setStaffSession(null)
@@ -199,6 +214,9 @@ export function useCareFlowRealtime() {
         fetchSupabaseState()
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'counters' }, () => {
+        fetchSupabaseState()
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'doctors' }, () => {
         fetchSupabaseState()
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'audit_log' }, () => {
